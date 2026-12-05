@@ -145,6 +145,25 @@ if (SEL && SL) {
       ok('buscar ' + JSON.stringify(t) + ': não lança e vem vazio', !lancou && rr && vazio(rr), lancou || JSON.stringify(rr)); }
   ok('sem repetição de quadro entre as listas', ['dor', 'olho vermelho', 'dor no peito', 'tosse', 'febre'].every(t => { const x = B(t), a = ids(x.achados).concat(ids(x.parecidos)); return new Set(a).size === a.length; }));
   ok('achado traz o que casou (por)', B('olho amarelo').achados[0]?.por === 'olho amarelo', JSON.stringify(B('olho amarelo').achados[0]));
+  /* correção rodada 1: letra errada na falta, falta contida na frase, parecidos por relevância */
+  for (const [t, rot] of [['dor no peiro', 'dor no peito'], ['dor de barrga', 'dor na barriga'], ['queimadira', 'queimadura']]) {
+    r = B(t);
+    ok('letra errada na falta: «' + t + '» → falta ' + rot, r.faltas.includes(rot), JSON.stringify(r.faltas));
+    ok('letra errada na falta: «' + t + '» sem achados', r.achados.length === 0, ids(r.achados).join());
+  }
+  r = B('olho vermelho com secreção');
+  ok('falta contida: olho vermelho com secreção', r.faltas.includes('olho vermelho'), JSON.stringify(r.faltas));
+  r = B('dor no peito ao respirar');
+  ok('falta contida: dor no peito ao respirar', r.faltas.includes('dor no peito'), JSON.stringify(r.faltas));
+  ok('falta contida: dor no peito ao respirar traz o guia de dor torácica', r.guias.some(g => g.id === 'dor-toracica'), JSON.stringify(r.guias));
+  ok('falta contida: dor no peito ao respirar sem pneumonia em achados', !ids(r.achados).includes('pneumonia'), ids(r.achados).join());
+  r = B('dor');
+  ok('buscar dor: achados seguem (14)', r.achados.length === 14 && r.faltas.length === 0, r.achados.length + ' ' + JSON.stringify(r.faltas));
+  r = B('estou com dor de cabeça forte');
+  ok('parecidos por relevância: cefaleia entre os 3 primeiros', ids(r.achados).includes('cefaleia') || ids(r.parecidos).slice(0, 3).includes('cefaleia'), ids(r.parecidos).join());
+  ok('frase longa sem falta por letra errada (forte x corte)', r.faltas.length === 0, JSON.stringify(r.faltas));
+  r = B('forte');
+  ok('achado exato segura a falta por letra errada (forte x corte)', r.faltas.length === 0 && ids(r.achados).includes('cefaleia'), JSON.stringify([r.faltas, ids(r.achados)]));
   /* tabela de aceite */
   const linhas = fs.readFileSync(path.join(PAG, 'teste', 'aceite.tsv'), 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
   ok('aceite.tsv: 40 linhas ou mais', linhas.length >= 40, String(linhas.length));

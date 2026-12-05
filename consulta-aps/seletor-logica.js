@@ -108,16 +108,21 @@ var SEL = {
     return !!typo && q.length >= 5 && SEL._uma(q, t);
   },
 
-  /* 'inteiro' (todas as palavras da consulta casam no alvo) | 'parcial' (só parte) | null. */
-  casa: function (consulta, alvo, typo) {
+  /* Quantas palavras da consulta casam no alvo. */
+  _conta: function (consulta, alvo, typo) {
     var qs = SEL._palavras(consulta), ts = SEL._tok(alvo), n = 0, i, k, achou;
-    if (!qs.length) return null;
     for (i = 0; i < qs.length; i++) {
       achou = false;
       for (k = 0; k < ts.length && !achou; k++) achou = SEL._pal(qs[i], ts[k], typo);
       if (achou) n++;
     }
-    return n === qs.length ? 'inteiro' : n > 0 ? 'parcial' : null;
+    return n;
+  },
+
+  /* 'inteiro' (todas as palavras da consulta casam no alvo) | 'parcial' (só parte) | null. */
+  casa: function (consulta, alvo, typo) {
+    var t = SEL._palavras(consulta).length, n = SEL._conta(consulta, alvo, typo);
+    return !t || !n ? null : n === t ? 'inteiro' : 'parcial';
   },
 
   /* Toda palavra da frase (sem as de ligação) tem uma palavra digitada que a casa? */
@@ -136,7 +141,7 @@ var SEL = {
     var r = { faltas: [], achados: [], parecidos: [], guias: [] };
     var qs = SEL._palavras(texto), S = ctx.SELETOR, Q = ctx.QUADROS || [], X = ctx.QUEIXAS || [];
     var alvos = [], melhor = {}, parc = {}, visto = {}, quadroDe = {}, guiaDe = {};
-    var i, k, g, gr, b, ids, c, tier, seq = 0, exato = qs.join(' ');
+    var i, k, g, gr, b, ids, c, tier, seq = 0, exato = qs.join(' '), textos = [texto];
     if (!qs.length) return r;
 
     function nomeDe(id) {
@@ -157,7 +162,7 @@ var SEL = {
 
     /* Uma letra errada só entra se o casamento exato não achou nada (senão "caspa" traz "casa"). */
     function varre(typo) {
-      var j, x, y;
+      var j, x, y, n;
       for (j = 0; j < alvos.length; j++) {
         x = alvos[j]; if (typo && !x.frase) continue;
         y = SEL.casa(texto, x.t, typo);
@@ -165,7 +170,10 @@ var SEL = {
           tier = typo ? 3 : SEL._palavras(x.t).join(' ') === exato ? 0 : x.frase ? 1 : 2;
           if (!melhor[x.q] || tier < melhor[x.q].tier || (tier === melhor[x.q].tier && x.seq < melhor[x.q].seq))
             melhor[x.q] = { tier: tier, seq: x.seq, por: x.t };
-        } else if (y === 'parcial' && !typo && !parc[x.q]) parc[x.q] = { seq: x.seq, por: x.t };
+        } else if (y === 'parcial' && !typo) {
+          n = SEL._conta(texto, x.t, false);
+          if (!parc[x.q] || n > parc[x.q].n) parc[x.q] = { n: n, seq: x.seq, por: x.t };
+        }
       }
     }
     varre(false);
@@ -174,28 +182,37 @@ var SEL = {
     var ach = Object.keys(melhor).sort(function (a, z) {
       return melhor[a].tier - melhor[z].tier || melhor[a].seq - melhor[z].seq;
     });
+    /* Falta: a frase da falta está contida na consulta ("dor no peito ao respirar"). Com letra errada,
+       só quando a consulta é a frase (senão "forte" aciona "corte"). A frase que casou também procura guia. */
     function falta(typo) {
-      var j, m;
+      var j, m, f;
       for (j = 0; j < (S.faltas || []).length; j++)
-        for (m = 0; m < S.faltas[j].f.length; m++)
-          if (SEL.casa(texto, S.faltas[j].f[m], typo) === 'inteiro' && SEL._cobre(S.faltas[j].f[m], texto, typo)) {
+        for (m = 0; m < S.faltas[j].f.length; m++) {
+          f = S.faltas[j].f[m];
+          if (SEL._cobre(f, texto, typo) && (!typo || SEL.casa(texto, f, true) === 'inteiro')) {
             if (r.faltas.indexOf(S.faltas[j].rot) < 0) r.faltas.push(S.faltas[j].rot);
+            textos.push(f);
             break;
           }
+        }
     }
     falta(false);
-    if (!r.faltas.length && !ach.length) falta(true);
+    /* Letra errada na falta: sempre que não houve achado exato (achado por letra errada não a esconde). */
+    if (!r.faltas.length && !ach.some(function (id) { return melhor[id].tier < 3; })) falta(true);
 
     function poe(lista, id, por) { if (!visto[id]) { visto[id] = 1; lista.push({ q: id, por: por }); } }
     for (i = 0; i < ach.length; i++) poe(r.faltas.length ? r.parecidos : r.achados, ach[i], melhor[ach[i]].por);
-    Object.keys(parc).sort(function (a, z) { return parc[a].seq - parc[z].seq; })
+    Object.keys(parc).sort(function (a, z) { return parc[z].n - parc[a].n || parc[a].seq - parc[z].seq; })
       .forEach(function (id) { poe(r.parecidos, id, parc[id].por); });
     for (i = 0; i < Q.length; i++)
       for (k = 0; k < X.length; k++)
         if (X[k].id === Q[i].queixa && SEL.casa(texto, X[k].kw, false) === 'inteiro') poe(r.parecidos, Q[i].id, X[k].nome);
     for (k = 0; k < X.length; k++)
-      if (!guiaDe[X[k].id] && (SEL.casa(texto, X[k].nome, false) === 'inteiro' || SEL.casa(texto, X[k].kw, false) === 'inteiro'))
-        r.guias.push({ id: X[k].id, nome: X[k].nome });
+      for (i = 0; i < textos.length && !guiaDe[X[k].id]; i++)
+        if (SEL.casa(textos[i], X[k].nome, false) === 'inteiro' || SEL.casa(textos[i], X[k].kw, false) === 'inteiro') {
+          r.guias.push({ id: X[k].id, nome: X[k].nome });
+          break;
+        }
     return r;
   }
 };
