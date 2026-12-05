@@ -848,8 +848,8 @@ var SELETOR = {
     "Criança fora do período neonatal — crise convulsiva de 5 minutos ou mais, sem acesso venoso (segunda escolha, IM)": { de: 29 / 30, ate: 144 },
     "Criança fora do período neonatal — crise convulsiva de 5 minutos ou mais, sem acesso venoso (segunda escolha, intranasal)": { de: 29 / 30, ate: 144 },
     /* acamprosato */
-    "Manutenção — acima de 60 kg": { peso: true },
-    "Manutenção — abaixo de 60 kg (fonte BR)": { peso: true },
+    "Manutenção — acima de 60 kg": { de: 144, ate: null },
+    "Manutenção — abaixo de 60 kg (fonte BR)": { de: 144, ate: null },
     /* metilfenidato */
     "Criança e adolescente — liberação prolongada (OROS)": { de: 0, ate: 216 },
     /* atomoxetina */
@@ -863,9 +863,9 @@ var SELETOR = {
     "Adulto não gestante, inclusive idoso (o TeleCondutas não separa o idoso) — anemia ferropriva, faixa e esquemas": { de: 144, ate: null, naoGest: true },
     "Idoso — anemia ferropriva, depois de corrigida a causa do sangramento (PCDT)": { de: 216, ate: null },
     /* acido-folico */
-    "Gestante e mulher que planeja engravidar — prevenção de defeito do tubo neural (rotina)": { de: 120, ate: null },
-    "Epilepsia em uso de anticonvulsivante — pré-concepção e gestação": { de: 120, ate: null },
-    "Trombofilia, inclusive síndrome antifosfolípide — gestação planejada": { de: 120, ate: null },
+    "Gestante e mulher que planeja engravidar — prevenção de defeito do tubo neural (rotina)": { de: 144, ate: null },
+    "Epilepsia em uso de anticonvulsivante — pré-concepção e gestação": { de: 144, ate: null },
+    "Trombofilia, inclusive síndrome antifosfolípide — gestação planejada": { de: 144, ate: null },
     "Gestante com anemia megaloblástica por deficiência de folato — tratamento": { gest: true },
     /* acido-acetilsalicilico */
     "Gestante com 1 fator de alto risco ou 2 de risco moderado para pré-eclâmpsia — prevenção": { gest: true },
@@ -961,7 +961,7 @@ var SELETOR = {
     "Criança abaixo de 10 anos, 36 kg ou mais — TB, dose individualizada": { de: 0, ate: 120 },
     /* isoniazida-rifapentina */
     "ILTB — acima de 14 anos E acima de 30 kg (dose fixa combinada)": { de: 168, ate: null },
-    "ILTB — menor de 14 anos ou abaixo de 30 kg": { peso: true },
+    "ILTB — menor de 14 anos ou abaixo de 30 kg": { de: 0, ate: 168 },
     /* pirazinamida */
     "Criança abaixo de 10 anos, até 20 kg — TB, fase intensiva 2RHZ (Quadro 22; de 4 a 25 kg a NI nº 5/2024 manda o dispersível em dose fixa RHZ)": { de: 0, ate: 120 },
     "Criança abaixo de 10 anos, 21 a 25 kg — TB, fase intensiva (Quadro 22; nessa faixa a NI nº 5/2024 manda o dispersível em dose fixa; com exatamente 25 kg a NI põe a criança nas duas faixas — se for dose individualizada, é esta linha)": { de: 0, ate: 120 },
@@ -990,8 +990,8 @@ var SELETOR = {
     /* talidomida */
     "Adulto (18 anos ou mais) — reação tipo 2 (eritema nodoso hansênico) SEM neurite, orquite ou episclerite": { de: 216, ate: null },
     /* hidrocortisona */
-    "Adulto — crise grave de asma, até a remoção (vale também para o adolescente com puberdade iniciada)": { de: 96, ate: null },
-    "Adulto — anafilaxia que persiste depois da adrenalina (segunda linha; vale também para o adolescente com puberdade iniciada)": { de: 96, ate: null },
+    "Adulto — crise grave de asma, até a remoção (vale também para o adolescente com puberdade iniciada)": { de: 144, ate: null },
+    "Adulto — anafilaxia que persiste depois da adrenalina (segunda linha; vale também para o adolescente com puberdade iniciada)": { de: 144, ate: null },
     "Criança de 2 meses até o início da puberdade — anafilaxia, segunda linha depois da adrenalina": { de: 2, ate: 180 },
     "Criança de 2 meses até o início da puberdade — crise de asma grave ou muito grave": { de: 2, ate: 180 },
     /* tenofovir-entricitabina */
@@ -1022,14 +1022,14 @@ var SELETOR = {
     "Dengue grupo C (sinal de alarme), adulto e criança — começar na UBS e manter no transporte": { de: 0, ate: null },
     "Dengue grupo D (choque), adulto e criança — começar na UBS e manter no transporte": { de: 0, ate: null },
     /* ondansetrona */
-    "Adulto e criança acima de 10 anos (mais de 30 kg) — vômitos persistentes no plano B": { de: 120, ate: null },
-    "Criança de 2 a 10 anos (até 30 kg) — vômitos persistentes no plano B": { de: 24, ate: 132 },
-    "Criança de 6 meses a 2 anos — vômitos persistentes no plano B": { de: 6, ate: 36 },
+    "Adulto e criança acima de 10 anos (mais de 30 kg) — vômitos persistentes no plano B": { de: 120, ate: null, naoGest: true },
+    "Criança de 2 a 10 anos (até 30 kg) — vômitos persistentes no plano B": { de: 24, ate: 120 },
+    "Criança de 6 meses a 2 anos — vômitos persistentes no plano B": { de: 6, ate: 24 },
     /* ciprofloxacino */
     "Adulto, adolescente e criança acima de 10 anos com mais de 30 kg — disenteria com comprometimento do estado geral": { de: 120, ate: null },
     "Mulher adulta não gestante — ITU complicada ou com sintoma sistêmico, quando há como tratar em casa": { de: 144, ate: null, naoGest: true },
     /* albendazol */
-    "Tricuríase (SBP, guia pediátrico; sem linha do MS)": { de: 0, ate: 216 },
+    "Tricuríase (SBP, guia pediátrico; sem linha do MS)": { de: 24, ate: 216 },
     "Criança a partir de 2 anos (SBP) — ascaridíase, ancilostomíase ou enterobíase": { de: 24, ate: 144 },
     "Criança de 12 a 24 meses (SBP) — ascaridíase ou ancilostomíase": { de: 12, ate: 25 },
     /* ivermectina */
@@ -1072,7 +1072,7 @@ var SELETOR = {
     "Criança de 9 a 11 meses — tratamento": { de: 9, ate: 12 },
     "Recém-nascido (até 28 dias) — tratamento, pela idade gestacional": { de: 0, ate: 29 / 30 },
     /* salbutamol */
-    "Exacerbação leve a moderada de asma — spray com espaçador (a linha do PCDT não separa idade) — criança de até 5 anos: conferir com a preceptora (a AIDPI usa 2 a 4 jatos por dose)": { de: 0, ate: null },
+    "Exacerbação leve a moderada de asma — spray com espaçador (a linha do PCDT não separa idade) — criança de até 5 anos: conferir com a preceptora (a AIDPI usa 2 a 4 jatos por dose)": { de: 60, ate: null },
     "Criança de 2 meses a 5 anos — sibilância, tratamento em casa (spray de 100 mcg por jato, com espaçador)": { de: 2, ate: 60 },
     "Criança de 2 meses a 5 anos — sibilância, nebulização quando não há spray": { de: 2, ate: 60 },
     /* brometo-de-ipratropio */
@@ -1099,12 +1099,12 @@ var SELETOR = {
     /* nortriptilina */
     "Idoso — dor crônica (PCDT Dor Crônica, Quadro 2)": { de: 216, ate: null },
     /* epinefrina */
-    "Adulto — anafilaxia (vale também para o adolescente com puberdade iniciada)": { de: 96, ate: null },
+    "Adulto — anafilaxia (vale também para o adolescente com puberdade iniciada)": { de: 144, ate: null },
     "Criança — anafilaxia (protocolo pediátrico do SAMU: de 29 dias até o início da puberdade)": { de: 29 / 30, ate: 180 },
     /* prometazina */
     "Criança de 5 a 10 anos — mesma indicação": { de: 60, ate: 132 },
     /* glicose-hipertonica */
-    "Adulto — hipoglicemia grave (não engole, confuso, convulsionando ou inconsciente; vale também para o adolescente com puberdade iniciada)": { de: 96, ate: null },
+    "Adulto — hipoglicemia grave (não engole, confuso, convulsionando ou inconsciente; vale também para o adolescente com puberdade iniciada)": { de: 144, ate: null },
     "Criança de 2 meses a 5 anos — doença grave com hipoglicemia, antes de referir": { de: 2, ate: 60 },
     "Criança de mais de 5 anos até o início da puberdade — hipoglicemia (glicemia abaixo de 60) que não pode ser tratada pela boca": { de: 60, ate: 180 },
     /* glucagon */
@@ -1124,7 +1124,7 @@ var SELETOR = {
     /* permetrina */
     "Escabiose — adulto e criança a partir de três meses (escolha, CAB nº 28)": { de: 3, ate: null },
     /* nistatina */
-    "Adulto e criança — candidíase orofaríngea": { de: 0, ate: null },
+    "Adulto e criança — candidíase orofaríngea": { de: 24, ate: null },
     "Bebê — candidíase oral (sapinho)": { de: 0, ate: 24 },
     /* terbinafina */
     "Criança a partir de 4 anos — tinea capitis (1ª escolha)": { de: 48, ate: 144 }

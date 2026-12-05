@@ -882,10 +882,10 @@ function avisoQ(q){
   var d = SELETOR.quadros[q.id], info = idadeInfo(), m = info.meses, p, marcar, partes;
   if (!d || cabeQ(q)) return null;
   partes = ['roteiro escrito para ' + d.txt + '; as doses mostradas são só as desta idade'];
-  if (SEL.banda(info) === 'crianca' && d.faixas[0][0] === 144) {
+  if (m != null && m < 2 && d.faixas[0][0] >= 2) { partes = ['não há roteiro de queixa para esta idade; com sinal do Não perder, referir']; marcar = 'puericultura'; }
+  else if (SEL.banda(info) === 'crianca' && d.faixas[0][0] === 144) {
     var de2a59 = m != null && m >= 2 && m < 60;
-    if (m != null && m < 2) { partes = ['não há roteiro de queixa para esta idade; com sinal do Não perder, referir']; marcar = 'puericultura'; }
-    else if (de2a59 && d.aidpi) marcar = 'crianca-doente';
+    if (de2a59 && d.aidpi) marcar = 'crianca-doente';
     else if (d.crianca) marcar = d.crianca;
     else { partes.push('ainda não há quadro de criança para esta queixa'); if (de2a59) partes.push('sinais gerais de perigo: Criança doente (AIDPI)'); }
   }
@@ -997,9 +997,11 @@ function quadrosHTML(){
     '<div id="q-miolo">' + (lista().length ? mioloHTML() : '<p class="nota">quadros.js não carregou.</p>') + '</div></section>';
 }
 function reCabeca(){
-  var info = idadeInfo(), a = document.getElementById('q-aviso-idade'), e = document.getElementById('q-eco');
+  var info = idadeInfo(), a = document.getElementById('q-aviso-idade'), e = document.getElementById('q-eco'), sel = S.quadros || [];
+  /* só pré-natal/puerpério marcado (semAvisoAdol): o roteiro já é o da adolescente, o aviso de quadro de adulto não cabe */
+  var semAviso = sel.length > 0 && sel.every(function(id){ var d = SELETOR.quadros[id]; return !!d && !!d.semAvisoAdol; });
   if (e) e.textContent = info.eco;
-  if (a) a.textContent = SEL.banda(info) === 'adolescente' ? '12 a 17 anos: quadros de adulto — conferir a dose' : '';
+  if (a) a.textContent = SEL.banda(info) === 'adolescente' && !semAviso ? '12 a 17 anos: quadros de adulto — conferir a dose' : '';
 }
 /* avisos de idade dentro da ficha, trocados no lugar: o campo "Idade em meses" está em uso e não pode ser recriado */
 function reAvisos(){
@@ -1131,7 +1133,7 @@ document.addEventListener('click', function(e){
       else { sel = sel.filter(function(x){ return !so[x]; }); sel.push(d.v); }
     } else sel = [d.v];
     if (sel.length) S[d.esc] = sel; else delete S[d.esc];
-    if (d.esc === 'quadros') { if (busca && b.closest('#q-resultados')) { busca = ''; document.getElementById('q-busca').value = ''; } reMiolo(); reSecoes(); atualiza(); return; }
+    if (d.esc === 'quadros') { if (busca && b.closest('#q-resultados')) { busca = ''; document.getElementById('q-busca').value = ''; } reCabeca(); reMiolo(); reSecoes(); atualiza(); return; }
     if (d.esc === 'sexo') { render(); return; }
     if (/^cod\./.test(d.esc)) { var cb = elFicha.querySelector('[data-bloco="cod"]'); cb.innerHTML = itemHTML(ITEM.cod); atualiza(); return; }
     reBloco(b); atualiza();

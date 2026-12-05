@@ -187,5 +187,53 @@ if (SEL && SL) {
   ok('aceite.tsv: 5+ faltas e 2+ guias', tipos.falta >= 5 && tipos.guia >= 2, JSON.stringify(tipos));
 }
 
+/* ---------- correções da revisão do Grok (faixas de linha de dose; idade não entendida) ---------- */
+if (SEL && SL) {
+  const M = m => ({ estado: 'ok', meses: m }); const NE2 = SEL.lerIdade('2 anos e meio', '');
+  const V = (rot, info, marc) => SEL.linhaVale(rot, info, marc || [], SL);
+  const tem = rot => { const t = Object.prototype.hasOwnProperty.call(SL.linhas, rot); if (!t) ok('grok: rótulo existe na tabela: ' + rot, false); return t; };
+  const faixa = (nome, rot, fora, dentro, marc) => {
+    if (!tem(rot)) return;
+    for (const m of fora) ok(`${nome} — não vale aos ${m} meses`, V(rot, M(m), marc) === false, JSON.stringify(SL.linhas[rot]));
+    for (const m of dentro) ok(`${nome} — vale aos ${m} meses`, V(rot, M(m), marc) === true, JSON.stringify(SL.linhas[rot]));
+  };
+  for (const rot of [
+    'Adulto — crise grave de asma, até a remoção (vale também para o adolescente com puberdade iniciada)',
+    'Adulto — anafilaxia que persiste depois da adrenalina (segunda linha; vale também para o adolescente com puberdade iniciada)',
+    'Adulto — anafilaxia (vale também para o adolescente com puberdade iniciada)',
+    'Adulto — hipoglicemia grave (não engole, confuso, convulsionando ou inconsciente; vale também para o adolescente com puberdade iniciada)',
+  ]) faixa('grok 1: ' + rot.slice(0, 40), rot, [96, 143], [144, 200]);
+  const molde = Object.keys(SL.linhas).filter(r => /^Adulto/.test(r) && /puberdade iniciada/.test(r));
+  ok('grok 1: toda linha "Adulto … puberdade iniciada" começa aos 144 (são 4)', molde.length === 4 && molde.every(r => SL.linhas[r].de === 144 && SL.linhas[r].ate === null && !SL.linhas[r].peso), JSON.stringify(molde.map(r => SL.linhas[r])));
+  ok('grok 1: glucagon "8 anos ou mais" segue em 96', Object.keys(SL.linhas).filter(r => SL.linhas[r].de === 96).length === 1, JSON.stringify(Object.keys(SL.linhas).filter(r => SL.linhas[r].de === 96)));
+  for (const rot of ['Manutenção — acima de 60 kg', 'Manutenção — abaixo de 60 kg (fonte BR)']) {
+    faixa('grok 2: acamprosato ' + rot, rot, [24, 143], [144]);
+    if (tem(rot)) ok('grok 2: acamprosato ' + rot + ' — não vale com idade não entendida', V(rot, NE2) === false);
+  }
+  let g = SEL.lerIdade('2 anos e meio', '30');
+  ok('grok 3: idade não entendida + meses com texto → ignorouMeses', g.estado === 'nao-entendida' && g.ignorouMeses === true && g.meses === null && g.usouMeses === false, JSON.stringify(g));
+  g = SEL.lerIdade('2 anos e meio', '');
+  ok('grok 3: idade não entendida + meses vazio → sem ignorouMeses', g.estado === 'nao-entendida' && g.ignorouMeses === false, JSON.stringify(g));
+  g = SEL.lerIdade('', 'abc');
+  ok('grok 3: só meses, não entendido → sem ignorouMeses', g.estado === 'nao-entendida' && g.ignorouMeses === false, JSON.stringify(g));
+  const O8 = 'Adulto e criança acima de 10 anos (mais de 30 kg) — vômitos persistentes no plano B';
+  faixa('grok 4: ondansetrona 6 meses a 2 anos', 'Criança de 6 meses a 2 anos — vômitos persistentes no plano B', [5, 24, 35], [6, 23]);
+  faixa('grok 4: ondansetrona 2 a 10 anos', 'Criança de 2 a 10 anos (até 30 kg) — vômitos persistentes no plano B', [23, 120, 131], [24, 119]);
+  faixa('grok 4: ondansetrona 8 mg', O8, [119], [120, 180]);
+  faixa('grok 4: ondansetrona 8 mg com pré-natal marcado', O8, [120, 180], [], ['prenatal']);
+  faixa('grok 5: nistatina 4 a 6 mL', 'Adulto e criança — candidíase orofaríngea', [8, 23], [24, 150]);
+  faixa('grok 5: nistatina do bebê segue', 'Bebê — candidíase oral (sapinho)', [24], [0, 8, 23]);
+  faixa('grok 6: salbutamol PCDT', 'Exacerbação leve a moderada de asma — spray com espaçador (a linha do PCDT não separa idade) — criança de até 5 anos: conferir com a preceptora (a AIDPI usa 2 a 4 jatos por dose)', [1, 59], [60, 150]);
+  for (const rot of [
+    'Gestante e mulher que planeja engravidar — prevenção de defeito do tubo neural (rotina)',
+    'Epilepsia em uso de anticonvulsivante — pré-concepção e gestação',
+    'Trombofilia, inclusive síndrome antifosfolípide — gestação planejada',
+  ]) faixa('grok 7: ácido fólico ' + rot.slice(0, 30), rot, [120, 132, 143], [144, 200]);
+  faixa('grok 8: albendazol tricuríase', 'Tricuríase (SBP, guia pediátrico; sem linha do MS)', [6, 23], [24, 215]);
+  const IR = 'ILTB — menor de 14 anos ou abaixo de 30 kg';
+  faixa('grok 9: isoniazida-rifapentina menor de 14 anos', IR, [168, 180], [0, 167]);
+  if (tem(IR)) ok('grok 9: isoniazida-rifapentina menor de 14 — não vale com idade não entendida', V(IR, NE2) === false);
+}
+
 console.log(erros.length ? erros.map(e => ' ✗ ' + e).join('\n') + `\n\n${n - erros.length}/${n} ok` : `logica: ${n}/${n} ok`);
 process.exit(erros.length ? 1 : 0);

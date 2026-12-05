@@ -199,10 +199,34 @@ ok('idade 3: cefaleia sem botão AIDPI, com texto de perigo', fh && fh.botoes.le
 await vai(); await idade('1 mes'); await revela(MC);
 const f1 = await foras('cefaleia');
 ok('idade 1 mes: cefaleia → menor de 2 meses, marca puericultura, sem AIDPI', f1 && f1.txt.includes('não há roteiro de queixa para esta idade') && f1.botoes.join() === 'puericultura', JSON.stringify(f1));
+/* revisão do Grok, item 15: menor de 2 meses em quadro que começa aos 2 meses (ivas, pneumonia) */
+{ const abreTudo = async () => { for (let t = 0; t < 60; t++) { const m = await ev(`(()=>{const b=[...document.querySelectorAll('[data-mostrar][aria-expanded="false"]')][0]; if(!b) return 0; b.click(); return 1;})()`); if (!m) break; } };
+  await abreTudo();
+  for (const qid of ['pneumonia', 'ivas', 'climaterio']) { const fp = await foras(qid);
+    ok(`grok 15: idade 1 mes, ${qid} revelado → "não há roteiro de queixa… referir" e botão de puericultura`,
+      fp && fp.txt.includes('não há roteiro de queixa para esta idade; com sinal do Não perder, referir') && fp.botoes.join() === 'puericultura', JSON.stringify(fp)); }
+  await vai(); await idade('3'); await abreTudo(); const fcl = await foras('climaterio');
+  ok('grok 15: idade 3, climatério revelado segue só com o aviso da faixa (sem puericultura)', fcl && fcl.txt.includes('roteiro escrito para 40 anos ou mais') && fcl.botoes.length === 0, JSON.stringify(fcl)); }
 await vai(); await idade('14'); await espera(80);
 ok('idade 14: cefaleia e prenatal visíveis', (await visivel('cefaleia')) > 0 && (await visivel('prenatal')) > 0);
 ok('idade 14: aviso do topo', (await tcont('#q-aviso-idade')).trim() === '12 a 17 anos: quadros de adulto — conferir a dose', await tcont('#q-aviso-idade'));
 ok('idade 14: eco', (await tcont('#q-eco')).trim() === 'lido: 14 anos — adolescente', await tcont('#q-eco'));
+/* revisão do Grok, item 17: semAvisoAdol tira o aviso do topo quando só há pré-natal/puerpério marcado */
+{ const topo = () => ev(`document.getElementById('q-aviso-idade').textContent.trim()`);
+  const ADOL = '12 a 17 anos: quadros de adulto — conferir a dose';
+  await clica('[data-esc="quadros"][data-v="prenatal"]'); await espera(80);
+  ok('grok 17: idade 14, só pré-natal marcado → sem o aviso de quadros de adulto', (await topo()) === '', await topo());
+  await clica('[data-esc="quadros"][data-v="puerperio"]'); await espera(80);
+  ok('grok 17: idade 14, pré-natal + puerpério → sem o aviso', (await topo()) === '', await topo());
+  await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+  ok('grok 17: idade 14, pré-natal + cefaleia → aviso volta', (await topo()) === ADOL, await topo());
+  await idade('15'); await espera(80);
+  ok('grok 17: idade trocada com cefaleia marcada → aviso segue', (await topo()) === ADOL, await topo());
+  for (const q of ['cefaleia', 'puerperio']) { await clica(`#q-miolo [data-esc="quadros"][data-v="${q}"]`); await espera(80); }
+  await idade('16'); await espera(80);
+  ok('grok 17: de volta a só pré-natal, idade redigitada → sem o aviso', (await topo()) === '', await topo());
+  await clica('#q-miolo [data-esc="quadros"][data-v="prenatal"]'); await espera(80);
+  ok('grok 17: nenhum quadro marcado → aviso volta', (await topo()) === ADOL, await topo()); }
 await vai(); await idade('45'); await espera(80);
 ok('idade 45: idoso escondido com rastro', (await visivel('idoso')) === 0 && await ev(`!!document.querySelector('[data-grupo="rotina"] > .pills > [data-mostrar]')`));
 await revela('[data-grupo="rotina"] > .pills > [data-mostrar]');

@@ -36,7 +36,7 @@ var SEL = {
     if (i === '' && m === '') return r;
     if (i !== '') { meses = SEL._meses(i); r.ignorouMeses = m !== ''; }
     else { meses = /^\d+$/.test(m) && +m <= 130 * 12 ? +m : null; r.usouMeses = meses !== null; }
-    if (meses === null) { r.estado = 'nao-entendida'; r.ignorouMeses = false; r.eco = 'não entendi a idade'; return r; }
+    if (meses === null) { r.estado = 'nao-entendida'; r.eco = 'não entendi a idade'; return r; }
     r.estado = 'ok'; r.meses = meses; r.eco = SEL._eco(meses);
     return r;
   },
