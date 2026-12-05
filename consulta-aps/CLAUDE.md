@@ -43,6 +43,10 @@ de lá são LIDOS, nunca copiados.
 |---|---|
 | `index.html` | o app inteiro: CSS, ficha base, gerador do texto, tela, eventos |
 | `quadros.js` | **conteúdo dos quadros e o caso de exemplo. Só dados.** É o arquivo que se edita |
+| `seletor.js` | **só dados** do cartão de quadros (`var SELETOR`): gavetas, rótulos, sintomas, faixa de idade de cada quadro, datas, frases da busca, faltas ("Ainda sem quadro") e `linhas` (faixa de idade de cada linha de dose dos registros, pelo rótulo exato). Não escreve dose |
+| `seletor-logica.js` | lógica sem tela (`var SEL`): ler a idade, banda, faixa, linha de dose que vale, busca. Testada em node |
+| `teste/logica.mjs` | testes de `SEL` em node (`vm`) + a tabela de aceite |
+| `teste/aceite.tsv` | frase de chegada do paciente → quadro esperado (`id`, `FALTA:<rot>` ou `GUIA:<id>`); o Eric revisa |
 | `codigos.js` | **gerado** — tabela CIAP-2 e CID-10 (não editar à mão) |
 | `ferramentas/gerar-codigos.mjs` | regenera `codigos.js` a partir de `../../internato-aps1-2026-2/copiloto-onda-aps1/raw/` |
 | `teste/dados.mjs` | validação dos dados do `quadros.js` em node puro |
@@ -51,7 +55,35 @@ de lá são LIDOS, nunca copiados.
 | `teste/saidas.mjs` | gera `teste/saidas/` (texto de cada quadro: tudo ✓ / tudo ✗ / intocado; telas 390 e 1280) |
 
 Ordem das tags `<script>`: `queixas.js`, `queixas-aps.js`, `psicofarmacos.js`, `farmacos-aps.js`,
-`oms-lms.js`, `calculadoras.js` (todos do copiloto), `codigos.js`, `quadros.js`, o script do app.
+`oms-lms.js`, `calculadoras.js` (todos do copiloto), `codigos.js`, `quadros.js`, `seletor.js`,
+`seletor-logica.js`, o script do app.
+
+## Cartão de quadros: gavetas, idade e busca (desde 12/2026)
+
+- **Quadro novo = entrada no `seletor.js`** (em `quadros` e em pelo menos um botão de gaveta); senão o
+  `teste/dados.mjs` reprova. Gavetas fixas: `rotina`, `queixa`, `cronico`, `exame`.
+- **Idade em meses em toda a lógica.** Um campo só, no topo (`#q-cabeca`), lido por `SEL.lerIdade(S.idade,
+  S.meses)`; "Idade em meses" (item `meses` dos quadros de criança) só vale com a idade vazia. Cortes: `2`
+  (2 meses), `60` (5 anos), `144` (12 anos: abaixo = criança), `216` (18 anos: abaixo = adolescente). Faixa
+  `[de, ate)`, `ate: null` = sem teto. Idade não entendida = tratada como criança.
+- **Quadro fora da faixa some com rastro** ("N quadros escondidos pela idade (…) — mostrar"); revelado ou
+  marcado, leva aviso em texto. Nenhum aviso entra no texto gerado.
+- **Dose por linha, não por quadro.** Cada linha do cartão vale para a faixa que o rótulo dela diz:
+  `SELETOR.linhas[rótulo exato] = {de, ate}` · `{peso:true}` · `{gest:true}` (só com Pré-natal/Puerpério
+  marcado e 10 anos ou mais) · `naoGest`. Rótulo que cita idade, peso, gestante etc. (`SEL.PALAVRA_IDADE`) TEM de
+  estar na tabela (o teste de dados reprova); rótulo fora da tabela = linha de adulto (12 anos ou mais). O
+  chip guarda o índice da linha em `f.dose` (`data-chip`).
+- **Busca** (`#q-busca`, fora de `S`): frases do paciente → quadro; "Não há quadro para …" vem na frente do
+  parecido quando a queixa está em `SELETOR.faltas`.
+- **Projeto B (versão de criança de um quadro de adulto):** quadro novo com `id` próprio + campo `crianca:
+  '<id novo>'` na entrada do quadro de adulto no `seletor.js`; o aviso passa a oferecer o de criança.
+
+Contrato de DOM (os testes usam estes nomes): `#s-quadros` › `#q-cabeca` (`[data-txt="idade"]`, `#q-eco`,
+`#q-aviso-idade`, `#q-busca`) e `#q-miolo` (`#q-marcados`, `details.rf`, `details.gaveta[data-gaveta]` com
+`.cont`, `[data-grupo]`, `details.sint[data-sintoma]`, `button[data-mostrar]`, `#q-sem-quadro`, `#q-resultados`
+com `.falta`, `.achados`, `.parecidos`, `.guias`). Botão de quadro: `button.pill[data-esc="quadros"][data-v]`;
+revelado fora da faixa ganha `.fora` + `.aviso-faixa`; `.tem-dose`. Prescrição: `.aviso-dose`,
+`button.chip[data-chip]`. Data: `.rf .escrito`.
 
 ## Esquema do `quadros.js`
 
@@ -61,7 +93,7 @@ var QUADROS = [
     id: 'has-dm',                    // kebab-case, único
     nome: 'HAS / DM',                // rótulo do botão (curto: cabe no celular)
     queixa: 'has-dm2-aps',           // id em QUEIXAS do copiloto: "Não perder" e formulário vêm de lá (obrigatório)
-    grupo: 'outros',                 // opcional: sem a chave = "Programas da USF"
+    grupo: 'outros',                 // legado: a tela NÃO lê mais (o lugar do botão vem do seletor.js)
     fonte: '…',                      // fonte dos ITENS deste quadro (strings canônicas, partes com ' · ')
     ciap: ['K86', 'T90'],            // sugestões de CIAP-2 (têm de existir na fonte)
     cid: ['I10', 'E11.9'],           // sugestões de CID-10 (têm de existir no CSV do DATASUS)
@@ -102,6 +134,7 @@ não entra.
 
 ```
 node teste/dados.mjs
+node teste/logica.mjs
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=9337 --user-data-dir=/tmp/cons-e2e \
   --allow-file-access-from-files about:blank &
