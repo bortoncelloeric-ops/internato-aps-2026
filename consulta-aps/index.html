@@ -93,6 +93,9 @@ details.sint{flex-basis:100%; margin-top:.2rem}
 .aviso-idade{font-weight:600; margin:.2rem 0}
 .aviso-idade:empty{display:none}
 button.rastro{font-size:var(--fs-sm); color:var(--mut)}
+#q-busca{width:100%; min-height:44px; margin:.4rem 0}
+.falta,.guias,.parecidos{margin:.4rem 0}
+.falta{font-weight:600}
 #q-marcados{display:flex; flex-wrap:wrap; gap:.3rem}
 
 input[type=text], input[type=date], textarea, select{border:1px solid var(--line); border-radius:var(--rs);
@@ -868,7 +871,7 @@ function botaoQ(id, rot, fora){
     (fora && temDose(q) ? ' <span class="tem-dose">tem dose para esta idade</span>' : '') + '</button>';
 }
 /* filtro pela idade: o que não cabe sai da lista com rastro; "mostrar" revela com aviso. Tudo em memória, fora de S. */
-var mostrando = {}, sintAberto = {};
+var mostrando = {}, sintAberto = {}, busca = '';
 function cabeId(id){ var d = SELETOR.quadros[id]; return !d || SEL.cabe(d.faixas, idadeInfo()); }
 function cabeQ(q){ return cabeId(q.id); }
 function idadeRot(){
@@ -938,7 +941,23 @@ function gavetaHTML(g){
     if (ne) h += mostrarHTML(gk, ne);
     h += '</div></div>';
   });
+  if (g.id === 'queixa') h += '<p id="q-sem-quadro" class="nota">Ainda sem quadro: ' + SELETOR.faltas.map(function(f){ return esc(f.rot); }).join(', ') + '</p>';
   return h + '</details>';
+}
+function resultadoHTML(r){
+  var q = quadroPorId(r.q); if (!q) return '';
+  if (cabeQ(q)) return '<div class="cand">' + botaoQ(r.q) + '<span class="guia">' + esc(r.por) + '</span></div>';
+  return '<div class="cand fora-cand">' + botaoQ(r.q, null, true) + '<span class="guia">' + esc(r.por) + '</span>' + avisoHTML(q, true) + '</div>';
+}
+function resultadosHTML(){
+  var r = SEL.buscar(busca, {SELETOR: SELETOR, QUADROS: lista(), QUEIXAS: QUEIXAS}), h = '<div id="q-resultados">';
+  r.faltas.forEach(function(f){ h += '<p class="falta">Não há quadro para ' + esc(f) + '. A ficha base funciona sem quadro.</p>'; });
+  if (!r.achados.length && !r.faltas.length) h += '<p class="falta">Não há quadro para isto. A ficha base funciona sem quadro.</p>';
+  if (r.achados.length) h += '<div class="achados">' + r.achados.map(resultadoHTML).join('') + '</div>';
+  if (r.parecidos.length) h += '<div class="parecidos"><div class="grp">parecidos</div>' + r.parecidos.slice(0, 8).map(resultadoHTML).join('') + '</div>';
+  if (r.guias.length) h += '<div class="guias">' + r.guias.map(function(g){
+    return '<p class="nota">sem quadro — há guia no copiloto: ' + esc(g.nome) + '</p>'; }).join('') + '</div>';
+  return h + '</div>';
 }
 function mioloHTML(){
   var h = '<div id="q-marcados">';
@@ -956,12 +975,13 @@ function mioloHTML(){
       }).join('') + '</ul>' +
       (rf.fonte ? '<p class="fonte">Fonte: ' + esc(rf.fonte) + '</p>' : '') + '</details>';
   });
-  return h + SELETOR.gavetas.map(gavetaHTML).join('');
+  return h + (busca.trim() ? resultadosHTML() : SELETOR.gavetas.map(gavetaHTML).join(''));
 }
 function quadrosHTML(){
   return '<section class="sec" id="s-quadros"><h2>Quadros desta consulta</h2>' +
     '<p class="nota">Cada quadro marcado acrescenta as perguntas dele à ficha e sugere CID/CIAP. Este cartão não entra no texto.</p>' +
-    '<div id="q-cabeca">' + itemHTML(ITEM.idade) + '<p id="q-eco" class="nota" aria-live="polite"></p><p id="q-aviso-idade" class="aviso-idade"></p></div>' +
+    '<div id="q-cabeca">' + itemHTML(ITEM.idade) + '<p id="q-eco" class="nota" aria-live="polite"></p><p id="q-aviso-idade" class="aviso-idade"></p>' +
+    '<input type="text" id="q-busca" data-busca="1" placeholder="Buscar quadro: sintoma, doença ou exame" autocomplete="off" aria-label="Buscar quadro" value="' + esc(busca) + '"></div>' +
     '<div id="q-miolo">' + (lista().length ? mioloHTML() : '<p class="nota">quadros.js não carregou.</p>') + '</div></section>';
 }
 function reCabeca(){
@@ -1038,7 +1058,7 @@ function linhaPresc(i){
   return S.presc[i];
 }
 function limpar(){
-  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; gvAberto = {}; sintAberto = {}; mostrando = {}; render(); window.scrollTo(0, 0); }
+  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = ''; render(); window.scrollTo(0, 0); }
 }
 /* respostas que somem do texto se o quadro q for desmarcado (itens que só ele mostra) */
 function respostasSo(qid){
@@ -1099,7 +1119,7 @@ document.addEventListener('click', function(e){
       else { sel = sel.filter(function(x){ return !so[x]; }); sel.push(d.v); }
     } else sel = [d.v];
     if (sel.length) S[d.esc] = sel; else delete S[d.esc];
-    if (d.esc === 'quadros') { reMiolo(); reSecoes(); atualiza(); return; }
+    if (d.esc === 'quadros') { if (busca && b.closest('#q-resultados')) { busca = ''; document.getElementById('q-busca').value = ''; } reMiolo(); reSecoes(); atualiza(); return; }
     if (d.esc === 'sexo') { render(); return; }
     if (/^cod\./.test(d.esc)) { var cb = elFicha.querySelector('[data-bloco="cod"]'); cb.innerHTML = itemHTML(ITEM.cod); atualiza(); return; }
     reBloco(b); atualiza();
@@ -1140,6 +1160,7 @@ document.addEventListener('click', function(e){
 });
 document.addEventListener('input', function(e){
   var d = e.target.dataset, v = e.target.value;
+  if (d.busca) { busca = v; reMiolo(); return; }
   if (d.txt) {
     if (v.trim()) S[d.txt] = v; else delete S[d.txt];
     if (d.txt === 'idade') { mostrando = {}; reCabeca(); reMiolo(); reSecoes(); }
@@ -1200,7 +1221,7 @@ function copiar(txt, btn){
    prescrição fica vazia de propósito: exemplo não apresenta dose como conduta. */
 function carregaExemplo(){
   if (!vazioS() && !confirm('Substituir o que foi preenchido pelo caso de exemplo?')) return;
-  didatico = true; gvAberto = {}; sintAberto = {}; mostrando = {};
+  didatico = true; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = '';
   S = typeof EXEMPLO !== 'undefined' ? JSON.parse(JSON.stringify(EXEMPLO)) : {};
   render(); window.scrollTo(0, 0);
 }

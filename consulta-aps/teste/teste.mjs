@@ -419,6 +419,45 @@ await ev(`document.querySelector('[data-bloco] .tri button[data-v="sim"]') && [.
 const dlg0 = dialogos.length; await clica(`[data-esc="quadros"][data-v="${QS[0]}"]`);
 ok('desmarcar quadro com resposta pede confirmação', dialogos.length === dlg0 + 1 && /tira do texto/.test(dialogos.at(-1) || ''), dialogos.at(-1));
 
+/* ---------- busca na tela e "Ainda sem quadro" ---------- */
+const busca = async v => { await digita('#q-busca', v); await espera(60); };
+const gavs = () => ev(`document.querySelectorAll('#q-miolo details.gaveta').length`);
+const resBtn = (cls, id) => ev(`!!document.querySelector('#q-resultados ${cls} button[data-v="${id}"]')`);
+const comAviso = id => ev(`(()=>{const b=document.querySelector('#q-resultados button.fora[data-v="${id}"]'); return !!b && !!b.parentElement.querySelector('.aviso-faixa');})()`);
+await vai(); await busca('coceira');
+ok('busca "coceira": achados tem dermatoses-comuns e as gavetas saem do DOM', await resBtn('.achados', 'dermatoses-comuns') && (await gavs()) === 0);
+await busca('olho vermelho');
+ok('busca "olho vermelho": primeiro filho é .falta com o texto exato',
+  await ev(`(document.querySelector('#q-resultados').firstElementChild||{}).className`) === 'falta' &&
+  (await tcont('#q-resultados .falta')).trim() === 'Não há quadro para olho vermelho. A ficha base funciona sem quadro.', await tcont('#q-resultados .falta'));
+ok('busca "olho vermelho": parecidos tem hepatites-esteatose', await resBtn('.parecidos', 'hepatites-esteatose'));
+await busca('dor no peito');
+ok('busca "dor no peito": guias com o título', (await tcont('#q-resultados .guias')).includes('sem quadro — há guia no copiloto:'));
+ok('busca "dor no peito": no máximo 8 parecidos', await ev(`document.querySelectorAll('#q-resultados .parecidos button[data-v]').length`) <= 8);
+await busca('xyzzy');
+ok('busca "xyzzy": diz que não há quadro', (await tcont('#q-resultados')).includes('Não há quadro para isto. A ficha base funciona sem quadro.'));
+await busca('');
+ok('busca apagada: as quatro gavetas voltam e não há resultados', (await gavs()) === 4 && await ev(`!document.querySelector('#q-resultados')`));
+await busca('coceira'); await clica('#q-resultados .achados button[data-v="dermatoses-comuns"]'); await espera(80);
+ok('tocar no resultado marca o quadro e limpa a busca', await ev(`window.__consulta.estado().quadros.indexOf('dermatoses-comuns')>-1`) &&
+  await ev(`document.querySelector('#q-busca').value`) === '' && (await gavs()) === 4);
+await vai(); await busca('coceira');
+ok('busca fora do estado: estado vazio e beforeunload livre', await ev(`Object.keys(window.__consulta.estado()).length`) === 0 &&
+  await ev(`(()=>{const e=new Event('beforeunload',{cancelable:true}); window.dispatchEvent(e); return e.defaultPrevented;})()`) === false);
+await vai(); await ev(`document.querySelector('#q-busca').focus()`); await digita('#q-busca', 'coc');
+ok('foco: o campo de busca continua em foco depois de digitar', await ev(`document.activeElement.id`) === 'q-busca');
+await vai(); await idade('6'); await busca('dor de cabeça');
+ok('busca atravessa a idade: cefaleia com .fora e .aviso-faixa aos 6 anos', await comAviso('cefaleia'));
+await vai(); await idade('30'); await busca('dor de cabeça');
+ok('idade 30: cefaleia sem .fora', await resBtn('.achados', 'cefaleia') && !(await comAviso('cefaleia')));
+await idade('6'); await espera(60);
+ok('idade trocada com a busca aberta: o mesmo resultado ganha .fora sem redigitar', await comAviso('cefaleia'));
+await vai(); await clica('details[data-gaveta="queixa"] > summary'); await espera(50);
+const sq = (await tcont('#q-sem-quadro')).trim();
+ok('Ainda sem quadro: começa pelo texto e cita olho vermelho', sq.startsWith('Ainda sem quadro: ') && sq.includes('olho vermelho'), sq);
+await vai(); await busca('coceira'); await clica('#bt-limpar'); await espera(80);
+ok('Nova consulta zera a busca', await ev(`document.querySelector('#q-busca').value`) === '' && (await gavs()) === 4);
+
 /* ---------- exemplo palavra por palavra ---------- */
 await vai('#exemplo');
 const tx = await tudo();
