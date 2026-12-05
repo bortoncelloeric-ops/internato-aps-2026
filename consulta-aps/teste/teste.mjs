@@ -490,18 +490,32 @@ await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]');
 }
 /* medidas no celular (390 x 800) */
 {
-  const botoesBaixos = () => ev(`[...document.querySelectorAll('#s-quadros button')].filter(b=>b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b=>b.textContent.trim().slice(0,30)+':'+Math.round(b.getBoundingClientRect().height)).join(' | ')`);
+  /* mede só botão visível (checkVisibility: offsetParent não é nulo dentro de <details> fechado); devolve também QUANTOS mediu (n), quantos dentro da gaveta queixa (gav) e quantos .fora (fora):
+     lista de baixos vazia com n = 0 não prova nada */
+  const medida = () => ev(`(()=>{const v=[...document.querySelectorAll('#s-quadros button')].filter(b=>b.checkVisibility());
+    return {n:v.length, gav:v.filter(b=>b.closest('details.gaveta[data-gaveta="queixa"]')).length, fora:v.filter(b=>b.classList.contains('fora')).length,
+      baixos:v.filter(b=>b.getBoundingClientRect().height < 43.5).map(b=>b.textContent.trim().slice(0,30)+':'+Math.round(b.getBoundingClientRect().height)).join(' | ')};})()`);
+  const abreQueixa = async () => { await ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); if(g) g.open=true;})()`); await espera(200);
+    return ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); return !!g && g.open;})()`); };
+  const MQ = 'details.gaveta[data-gaveta="queixa"] button[data-mostrar]';
   const semLateral = () => ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`);
   await tela(390, 800, true, 2); await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]');
   const topo = await ev(`document.querySelector('details.rf').getBoundingClientRect().top - document.querySelector('#s-quadros').getBoundingClientRect().top`);
   ok('celular 390 · "Não perder" a menos de 800 px do topo do cartão', topo < 800, String(topo));
-  await vai(); await digita('[data-txt="idade"]', '14'); await ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); if(g) g.open=true;})()`); await espera(200);
+  await vai(); await digita('[data-txt="idade"]', '14');
+  ok('celular 390 · idade 14: a gaveta queixa existe e ficou aberta', await abreQueixa());
   ok('celular 390 · idade 14, gaveta queixa aberta, sem rolagem lateral', await semLateral());
-  const b14 = await botoesBaixos(); ok('celular 390 · idade 14: botões do cartão com 43,5 px ou mais', b14 === '', b14);
-  await vai(); await digita('[data-txt="idade"]', '8'); await ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); if(g) g.open=true;})()`); await espera(200);
-  ok('celular 390 · idade 8: há um "mostrar" para abrir', (await clica('button[data-mostrar]')) === 'ok'); await espera(200);
+  const m14 = await medida();
+  ok('celular 390 · idade 14: a medida pegou botões de dentro da gaveta queixa', m14.gav > 0, JSON.stringify(m14));
+  ok('celular 390 · idade 14: botões do cartão com 43,5 px ou mais', m14.n > 0 && m14.baixos === '', JSON.stringify(m14));
+  await vai(); await digita('[data-txt="idade"]', '8');
+  ok('celular 390 · idade 8: a gaveta queixa existe e ficou aberta', await abreQueixa());
+  const antes8 = await medida();
+  ok('celular 390 · idade 8: há um "mostrar" para abrir na gaveta queixa', (await clica(MQ)) === 'ok'); await espera(200);
   ok('celular 390 · idade 8 com "mostrar" aberto: sem rolagem lateral', await semLateral());
-  const b8 = await botoesBaixos(); ok('celular 390 · idade 8 com "mostrar" aberto: botões com 43,5 px ou mais', b8 === '', b8);
+  const m8 = await medida();
+  ok('celular 390 · idade 8 com "mostrar" aberto: a medida pegou botão .fora revelado', antes8.fora === 0 && m8.fora > 0 && m8.gav > antes8.gav, JSON.stringify(antes8) + ' → ' + JSON.stringify(m8));
+  ok('celular 390 · idade 8 com "mostrar" aberto: botões com 43,5 px ou mais', m8.n > 0 && m8.baixos === '', JSON.stringify(m8));
   await send('Emulation.clearDeviceMetricsOverride');
 }
 
