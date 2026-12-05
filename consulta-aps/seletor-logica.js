@@ -79,5 +79,123 @@ var SEL = {
     if (f.naoGest && gestacao) return false;
     if (info.estado !== 'ok') return false;
     return f.de <= info.meses && (f.ate === null || f.ate === undefined || info.meses < f.ate);
+  },
+  /* ---- Busca ---- */
+  PALAVRAS_VAZIAS: ' a as o os e de da das do dos no na nos nas em com para por ao aos um uma ou que ',
+
+  _tok: function (s) { return SEL.norm(s).split(/[^a-z0-9]+/).filter(function (w) { return w !== ''; }); },
+
+  /* Palavras da consulta: sem palavra de 1 letra nem de ligação (de, no, com...). */
+  _palavras: function (s) {
+    return SEL._tok(s).filter(function (w) { return w.length >= 2 && SEL.PALAVRAS_VAZIAS.indexOf(' ' + w + ' ') < 0; });
+  },
+
+  /* Distância de edição <= 1 (troca, falta ou sobra de uma letra). */
+  _uma: function (a, b) {
+    var i = 0, d = a.length - b.length;
+    if (d > 1 || d < -1) return false;
+    while (i < a.length && i < b.length && a.charAt(i) === b.charAt(i)) i++;
+    if (i === a.length && i === b.length) return true;
+    if (d === 0) return a.slice(i + 1) === b.slice(i + 1);
+    if (d === 1) return a.slice(i + 1) === b.slice(i);
+    return a.slice(i) === b.slice(i + 1);
+  },
+
+  /* Palavra digitada q casa a palavra t do alvo? Até 3 letras: inteira; 4 ou mais: começo.
+     typo: uma letra errada, só em q de 5 letras ou mais. */
+  _pal: function (q, t, typo) {
+    if (q.length <= 3 ? q === t : t.indexOf(q) === 0) return true;
+    return !!typo && q.length >= 5 && SEL._uma(q, t);
+  },
+
+  /* 'inteiro' (todas as palavras da consulta casam no alvo) | 'parcial' (só parte) | null. */
+  casa: function (consulta, alvo, typo) {
+    var qs = SEL._palavras(consulta), ts = SEL._tok(alvo), n = 0, i, k, achou;
+    if (!qs.length) return null;
+    for (i = 0; i < qs.length; i++) {
+      achou = false;
+      for (k = 0; k < ts.length && !achou; k++) achou = SEL._pal(qs[i], ts[k], typo);
+      if (achou) n++;
+    }
+    return n === qs.length ? 'inteiro' : n > 0 ? 'parcial' : null;
+  },
+
+  /* Toda palavra da frase (sem as de ligação) tem uma palavra digitada que a casa? */
+  _cobre: function (frase, consulta, typo) {
+    var fs = SEL._palavras(frase), qs = SEL._palavras(consulta), i, k, achou;
+    for (i = 0; i < fs.length; i++) {
+      achou = false;
+      for (k = 0; k < qs.length && !achou; k++) achou = SEL._pal(qs[k], fs[i], !!typo);
+      if (!achou) return false;
+    }
+    return true;
+  },
+
+  /* ctx = {SELETOR, QUADROS, QUEIXAS}. Devolve {faltas:[rot], achados:[{q,por}], parecidos:[{q,por}], guias:[{id,nome}]}. */
+  buscar: function (texto, ctx) {
+    var r = { faltas: [], achados: [], parecidos: [], guias: [] };
+    var qs = SEL._palavras(texto), S = ctx.SELETOR, Q = ctx.QUADROS || [], X = ctx.QUEIXAS || [];
+    var alvos = [], melhor = {}, parc = {}, visto = {}, quadroDe = {}, guiaDe = {};
+    var i, k, g, gr, b, ids, c, tier, seq = 0, exato = qs.join(' ');
+    if (!qs.length) return r;
+
+    function nomeDe(id) {
+      return (S.quadros && S.quadros[id] && S.quadros[id].nome) || (quadroDe[id] && quadroDe[id].nome) || id;
+    }
+    for (i = 0; i < Q.length; i++) { quadroDe[Q[i].id] = Q[i]; guiaDe[Q[i].queixa] = 1; }
+    for (i = 0; i < (S.frases || []).length; i++)
+      for (k = 0; k < S.frases[i].q.length; k++) alvos.push({ q: S.frases[i].q[k], t: S.frases[i].f, frase: true, seq: seq++ });
+    for (i = 0; i < (S.gavetas || []).length; i++)
+      for (g = 0; g < S.gavetas[i].grupos.length; g++) {
+        gr = S.gavetas[i].grupos[g];
+        for (k = 0; k < gr.botoes.length; k++) {
+          b = gr.botoes[k]; ids = b.q ? [b.q] : b.qs;
+          for (c = 0; c < ids.length; c++) alvos.push({ q: ids[c], t: b.rot || nomeDe(ids[c]), seq: seq++ });
+        }
+      }
+    for (i = 0; i < Q.length; i++) alvos.push({ q: Q[i].id, t: nomeDe(Q[i].id), seq: seq++ });
+
+    /* Uma letra errada só entra se o casamento exato não achou nada (senão "caspa" traz "casa"). */
+    function varre(typo) {
+      var j, x, y;
+      for (j = 0; j < alvos.length; j++) {
+        x = alvos[j]; if (typo && !x.frase) continue;
+        y = SEL.casa(texto, x.t, typo);
+        if (y === 'inteiro') {
+          tier = typo ? 3 : SEL._palavras(x.t).join(' ') === exato ? 0 : x.frase ? 1 : 2;
+          if (!melhor[x.q] || tier < melhor[x.q].tier || (tier === melhor[x.q].tier && x.seq < melhor[x.q].seq))
+            melhor[x.q] = { tier: tier, seq: x.seq, por: x.t };
+        } else if (y === 'parcial' && !typo && !parc[x.q]) parc[x.q] = { seq: x.seq, por: x.t };
+      }
+    }
+    varre(false);
+    if (!Object.keys(melhor).length) varre(true);
+
+    var ach = Object.keys(melhor).sort(function (a, z) {
+      return melhor[a].tier - melhor[z].tier || melhor[a].seq - melhor[z].seq;
+    });
+    function falta(typo) {
+      var j, m;
+      for (j = 0; j < (S.faltas || []).length; j++)
+        for (m = 0; m < S.faltas[j].f.length; m++)
+          if (SEL.casa(texto, S.faltas[j].f[m], typo) === 'inteiro' && SEL._cobre(S.faltas[j].f[m], texto, typo)) {
+            if (r.faltas.indexOf(S.faltas[j].rot) < 0) r.faltas.push(S.faltas[j].rot);
+            break;
+          }
+    }
+    falta(false);
+    if (!r.faltas.length && !ach.length) falta(true);
+
+    function poe(lista, id, por) { if (!visto[id]) { visto[id] = 1; lista.push({ q: id, por: por }); } }
+    for (i = 0; i < ach.length; i++) poe(r.faltas.length ? r.parecidos : r.achados, ach[i], melhor[ach[i]].por);
+    Object.keys(parc).sort(function (a, z) { return parc[a].seq - parc[z].seq; })
+      .forEach(function (id) { poe(r.parecidos, id, parc[id].por); });
+    for (i = 0; i < Q.length; i++)
+      for (k = 0; k < X.length; k++)
+        if (X[k].id === Q[i].queixa && SEL.casa(texto, X[k].kw, false) === 'inteiro') poe(r.parecidos, Q[i].id, X[k].nome);
+    for (k = 0; k < X.length; k++)
+      if (!guiaDe[X[k].id] && (SEL.casa(texto, X[k].nome, false) === 'inteiro' || SEL.casa(texto, X[k].kw, false) === 'inteiro'))
+        r.guias.push({ id: X[k].id, nome: X[k].nome });
+    return r;
   }
 };

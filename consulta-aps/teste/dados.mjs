@@ -429,6 +429,11 @@ roda(path.join(PAG, 'seletor.js'), ';this.SL=SELETOR;');
   const comUnid = Object.keys(linhas).filter(k => DOSE.test(k));
   ok('linhas: 3 chaves dispensadas da checagem de dose por conterem unidade', comUnid.length === 3, comUnid.join(' | '));
 
+  /* busca: frases e faltas (só dado) */
+  ok('frases: todo q existe', (SL.frases || []).length > 0 && SL.frases.every(x => x.f && x.q.length > 0 && x.q.every(id => idSet.has(id))));
+  ok('faltas: rot e ao menos uma frase', (SL.faltas || []).length > 0 && SL.faltas.every(x => x.rot && x.f.length >= 2 && x.f.length <= 5 && x.f.every(Boolean)));
+  ok('frases e faltas: sem dose', !DOSE.test(JSON.stringify([SL.frases, SL.faltas])));
+
   /* faixa de idade por linha de dose: todo rótulo com palavra de idade, peso ou população tem faixa */
   roda(path.join(PAG, 'seletor-logica.js'), ';this.SEL=SEL;');
   const ROTS = new Set([ctx.P, ctx.A].flatMap(R => (R.classes || []).flatMap(c => (c.farmacos || []).flatMap(f => (f.dose || []).map(d => d.rot)))));

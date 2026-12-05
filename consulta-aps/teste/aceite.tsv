@@ -1,0 +1,58 @@
+# frase de chegada (como o paciente ou o médico de posto falaria)	esperado: id do quadro (1º achado) | FALTA:<rot> | GUIA:<id>
+# rotinas
+preventivo	rastreamento
+consulta do bebê	puericultura
+grávida	prenatal
+revisão do parto	puerperio
+anticoncepcional	planejamento
+menopausa	climaterio
+idoso	idoso
+acamado	visita-domiciliar
+sigilo	adolescente
+fim de vida	paliativos
+# queixas
+dor de cabeça	cefaleia
+enxaqueca	cefaleia
+tontura	tontura
+ardência ao urinar	itu-cistite
+azia	dispepsia-drge
+diarreia	diarreia-aguda
+prisão de ventre	constipacao
+verme	parasitoses-intestinais
+dor nas costas	lombalgia
+dor no joelho	ombro-joelho
+olho amarelo	hepatites-esteatose
+mancha dormente	hanseniase
+sarna	dermatoses-comuns
+dor de ouvido	ivas
+corrimento	ist
+pé dormente	neuropatia
+dedão inchado	gota
+emagrecer	obesidade
+tristeza	saude-mental
+calorão	climaterio
+# retornos
+pressão alta	has-dm
+diabetes	has-dm
+colesterol alto	dislipidemia
+hipotireoidismo	tireoide
+insuficiência renal	drc
+# exames
+TSH	tireoide
+creatinina alta	drc
+TGO	hepatites-esteatose
+urocultura	itu-cistite
+ferritina	anemia
+VDRL	ist
+# sem quadro
+dor no peito	FALTA:dor no peito
+olho vermelho	FALTA:olho vermelho
+dor de dente	FALTA:boca e dente
+caroço na mama	FALTA:mama
+mordida de cachorro	FALTA:mordida
+queimadura	FALTA:queimadura
+sangramento	FALTA:sangramento
+# guias do copiloto sem quadro
+anafilaxia	GUIA:anafilaxia
+situação de rua	GUIA:populacao-rua
+delirium	GUIA:delirium

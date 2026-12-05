@@ -105,5 +105,59 @@ if (SEL) {
   ok('norm: minúsculas, sem acento, espaços colapsados', SEL.norm('  Dor   de CABEÇA\tÓtima ') === 'dor de cabeca otima', SEL.norm('  Dor   de CABEÇA\tÓtima '));
 }
 
+/* ---- busca ---- */
+if (SEL && SL) {
+  try { roda(path.join(PAG, '..', 'copiloto', 'queixas.js')); roda(path.join(PAG, '..', 'copiloto', 'queixas-aps.js'), ';this.QX=QUEIXAS;'); roda(path.join(PAG, 'quadros.js'), ';this.QD=QUADROS;'); }
+  catch (e) { erros.push('carregar quadros/queixas: ' + e.message); }
+  const C = { SELETOR: SL, QUADROS: ctx.QD, QUEIXAS: ctx.QX };
+  const B = t => SEL.buscar(t, C), ids = l => l.map(x => x.q);
+  const vazio = r => !r.faltas.length && !r.achados.length && !r.parecidos.length && !r.guias.length;
+  ok('casa: olho não casa molho', SEL.casa('olho', 'molho de tomate') === null);
+  ok('casa: olho casa olho amarelo', SEL.casa('olho', 'Pele ou olho amarelo') === 'inteiro');
+  ok('casa: dor não casa dormente (3 letras = palavra inteira)', SEL.casa('dor', 'Mancha dormente') === null);
+  ok('casa: dor casa Dor de cabeça', SEL.casa('dor', 'Dor de cabeça') === 'inteiro');
+  ok('casa: olho vermelho x olho amarelo é parcial', SEL.casa('olho vermelho', 'olho amarelo') === 'parcial');
+  ok('casa: CORACAO casa Peito e coração', SEL.casa('CORACAO', 'Peito e coração') === 'inteiro');
+  ok('casa: 4 letras vale começo (cora)', SEL.casa('cora', 'Peito e coração') === 'inteiro');
+  ok('buscar coceira', B('coceira').achados[0]?.q === 'dermatoses-comuns', JSON.stringify(B('coceira').achados));
+  let r = B('olho vermelho');
+  ok('buscar olho vermelho: faltas', JSON.stringify(r.faltas) === '["olho vermelho"]', JSON.stringify(r.faltas));
+  ok('buscar olho vermelho: achados vazio', r.achados.length === 0, JSON.stringify(r.achados));
+  ok('buscar olho vermelho: parecidos tem hepatites', ids(r.parecidos).includes('hepatites-esteatose'));
+  r = B('dor');
+  ok('buscar dor: sem hanseniase', !ids(r.achados).concat(ids(r.parecidos)).includes('hanseniase'));
+  ok('buscar dor: sem falta (frase maior não é a digitada)', r.faltas.length === 0);
+  ok('buscar falta de ar: 4 quadros em ordem', ids(B('falta de ar').achados).slice(0, 4).join() === 'asma,dpoc,ic,pneumonia', ids(B('falta de ar').achados).join());
+  ok('buscar tosse: os 5 primeiros', ids(B('tosse').achados).slice(0, 5).join() === 'ivas,pneumonia,tosse-cronica,tuberculose,asma', ids(B('tosse').achados).join());
+  ok('buscar febre: 3 primeiros', ids(B('febre').achados).slice(0, 3).join() === 'arboviroses,ivas,crianca-doente', ids(B('febre').achados).join());
+  r = B('dor no peito');
+  ok('buscar dor no peito: falta', r.faltas.includes('dor no peito'), JSON.stringify(r.faltas));
+  ok('buscar dor no peito: guia de dor torácica', r.guias.some(g => g.id === 'dor-toracica'), JSON.stringify(r.guias));
+  ok('buscar dor no peito: nada em achados (tudo desce para parecidos)', r.achados.length === 0);
+  ok('buscar dor no peito: pneumonia desceu para parecidos', ids(r.parecidos).includes('pneumonia'));
+  ok('buscar hemograma: anemia', B('hemograma').achados[0]?.q === 'anemia');
+  ok('buscar hemoglobina: anemia entre os achados', ids(B('hemoglobina').achados).includes('anemia'));
+  ok('buscar dermatie (uma letra a menos): dermatoses-comuns', B('dermatie').achados[0]?.q === 'dermatoses-comuns', JSON.stringify(B('dermatie')));
+  ok('buscar caspa: letra errada não traz "casa" quando há casamento exato', ids(B('caspa').achados).join() === 'dermatoses-comuns', ids(B('caspa').achados).join());
+  ok('buscar xyzzy: tudo vazio', vazio(B('xyzzy')));
+  for (const t of ['de', ' ', '', '(', 'a+b', '\\', '.*', '[', '?', '$^', 'e', 'a'])
+    { let rr, lancou = null; try { rr = B(t); } catch (e) { lancou = e.message; }
+      ok('buscar ' + JSON.stringify(t) + ': não lança e vem vazio', !lancou && rr && vazio(rr), lancou || JSON.stringify(rr)); }
+  ok('sem repetição de quadro entre as listas', ['dor', 'olho vermelho', 'dor no peito', 'tosse', 'febre'].every(t => { const x = B(t), a = ids(x.achados).concat(ids(x.parecidos)); return new Set(a).size === a.length; }));
+  ok('achado traz o que casou (por)', B('olho amarelo').achados[0]?.por === 'olho amarelo', JSON.stringify(B('olho amarelo').achados[0]));
+  /* tabela de aceite */
+  const linhas = fs.readFileSync(path.join(PAG, 'teste', 'aceite.tsv'), 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
+  ok('aceite.tsv: 40 linhas ou mais', linhas.length >= 40, String(linhas.length));
+  const tipos = { quadro: 0, falta: 0, guia: 0 };
+  for (const l of linhas) {
+    const [fr, esp] = l.split('\t'); const x = B(fr); let bate, obt;
+    if (esp.startsWith('FALTA:')) { tipos.falta++; bate = x.faltas.includes(esp.slice(6)); obt = JSON.stringify(x.faltas); }
+    else if (esp.startsWith('GUIA:')) { tipos.guia++; bate = x.achados.length === 0 && x.guias.some(g => g.id === esp.slice(5)); obt = JSON.stringify([ids(x.achados), x.guias.map(g => g.id)]); }
+    else { tipos.quadro++; bate = x.achados[0]?.q === esp; obt = ids(x.achados).join(); }
+    ok('aceite: «' + fr + '» → ' + esp, bate, 'obtido: ' + obt);
+  }
+  ok('aceite.tsv: 5+ faltas e 2+ guias', tipos.falta >= 5 && tipos.guia >= 2, JSON.stringify(tipos));
+}
+
 console.log(erros.length ? erros.map(e => ' ✗ ' + e).join('\n') + `\n\n${n - erros.length}/${n} ok` : `logica: ${n}/${n} ok`);
 process.exit(erros.length ? 1 : 0);
