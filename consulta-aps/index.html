@@ -89,7 +89,7 @@ details.sint{flex-basis:100%; margin-top:.2rem}
 .cand{display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.2rem 0}
 .guia, .etq{font-size:var(--fs-sm); color:var(--mut); font-weight:400}
 .fora{border-style:dashed}
-.aviso-faixa{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
+.aviso-faixa,.nao-usado{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
 .aviso-idade{font-weight:600; margin:.2rem 0}
 .aviso-idade:empty{display:none}
 button.rastro{font-size:var(--fs-sm); color:var(--mut)}
@@ -774,6 +774,8 @@ function itemHTML(it){
       : '<input type="text" ' + (it.im ? 'inputmode="' + it.im + '" ' : '') +
         'class="' + (it.curto ? 'curto' : 'largo') + '" data-txt="' + it.id + '" value="' + esc(S[it.id] || '') + '"' +
         (it.ph ? ' placeholder="' + esc(it.ph) + '"' : '') + '>';
+    /* os dois campos de idade preenchidos: o filtro usa o do topo, e este diz que ficou de fora */
+    if (it.id === 'meses') campo += '<span class="nao-usado">' + (idadeInfo().ignorouMeses ? 'não usado no filtro' : '') + '</span>';
     return it.curto ? '<div class="linha"><span class="lrot">' + esc(it.rot) + '</span>' + campo + '</div>'
                     : '<label class="campo"><span>' + esc(it.rot) + '</span>' + campo + '</label>';
   }
@@ -815,7 +817,7 @@ function secHTML(e){
     (sec.nota ? '<p class="nota">' + esc(sec.nota) + '</p>' : '');
   var baseH = sec.itens.map(function(it, i){ return it.topo ? '' : blocoHTML(it, sec.id + '-' + i); }).join(''), blocosH = '';
   e.blocos.forEach(function(bl){
-    blocosH += '<div class="rotulo">' + esc(bl.b.rot || bl.q.nome) + (bl.q.fonte ? '<span class="fonte">' + esc(bl.q.fonte) + '</span>' : '') + '</div>' + avisoHTML(bl.q, false) +
+    blocosH += '<div class="rotulo" data-aviso-q="' + esc(bl.q.id) + '">' + esc(bl.b.rot || bl.q.nome) + (bl.q.fonte ? '<span class="fonte">' + esc(bl.q.fonte) + '</span>' : '') + '</div>' + avisoHTML(bl.q, false) +
       bl.itens.map(function(it, i){ return blocoHTML(it, sec.id + '-' + bl.q.id + '-' + i); }).join('');
   });
   /* a tela segue a mesma ordem do texto */
@@ -935,6 +937,16 @@ function reCabeca(){
   var info = idadeInfo(), a = document.getElementById('q-aviso-idade'), e = document.getElementById('q-eco');
   if (e) e.textContent = info.eco;
   if (a) a.textContent = SEL.banda(info) === 'adolescente' ? '12 a 17 anos: quadros de adulto — conferir a dose' : '';
+}
+/* avisos de idade dentro da ficha, trocados no lugar: o campo "Idade em meses" está em uso e não pode ser recriado */
+function reAvisos(){
+  var ig = idadeInfo().ignorouMeses;
+  [].forEach.call(document.querySelectorAll('#secoes .nao-usado'), function(n){ n.textContent = ig ? 'não usado no filtro' : ''; });
+  [].forEach.call(document.querySelectorAll('#secoes [data-aviso-q]'), function(r){
+    var n = r.nextElementSibling, q = quadroPorId(r.dataset.avisoQ);
+    if (n && n.classList.contains('aviso-faixa')) n.remove();
+    if (q) r.insertAdjacentHTML('afterend', avisoHTML(q, false));
+  });
 }
 function rePresc(){ var b = document.querySelector('[data-bloco="presc"]'); if (b && ITEM.presc) b.innerHTML = itemHTML(ITEM.presc); }
 function reMiolo(){ document.getElementById('q-miolo').innerHTML = mioloHTML(); }
@@ -1100,7 +1112,7 @@ document.addEventListener('input', function(e){
   if (d.txt) {
     if (v.trim()) S[d.txt] = v; else delete S[d.txt];
     if (d.txt === 'idade') { mostrando = {}; reCabeca(); reMiolo(); reSecoes(); }
-    else if (d.txt === 'meses') { mostrando = {}; reMiolo(); rePresc(); }
+    else if (d.txt === 'meses') { mostrando = {}; reCabeca(); reMiolo(); reAvisos(); rePresc(); }
   }
   else if (d.row) { var p = d.row.split('|'); S[p[0] + '.rows'][+p[1]][p[2]] = v; }
   else if (d.presc) { linhaPresc(+d.i)[d.presc] = v; }
