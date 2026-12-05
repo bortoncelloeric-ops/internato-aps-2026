@@ -57,5 +57,27 @@ var SEL = {
       else if (info.meses >= f[0] && (f[1] === null || info.meses < f[1])) return true;
     }
     return false;
+  },
+
+  /* Palavra de idade, peso ou população num rótulo de linha de dose (aplicar sobre SEL.norm do rótulo).
+     Todo rótulo dos registros que casa tem de estar em SELETOR.linhas (há teste). */
+  PALAVRA_IDADE: /crian|lactente|recem.nascido|bebe|adolesc|pediatr|puberdade|\banos?\b|\bmeses\b|\bmes\b|semanas|\bkg\b|gestante|gestacao|puerper|lactante|idoso/,
+
+  /* Faixa da linha pelo rótulo exato; fora da tabela = linha de adulto (12 anos ou mais). */
+  faixaLinha: function (rot, seletor) {
+    var t = (seletor && seletor.linhas) || {};
+    return Object.prototype.hasOwnProperty.call(t, rot) ? t[rot] : { de: SEL.CORTE_ADOLESCENTE, ate: null };
+  },
+
+  /* A linha de dose vira botão para esta idade? marcados = ids dos quadros marcados. */
+  linhaVale: function (rot, info, marcados, seletor) {
+    var f = SEL.faixaLinha(rot, seletor), b = SEL.banda(info), m = marcados || [];
+    var gestacao = m.indexOf('prenatal') >= 0 || m.indexOf('puerperio') >= 0;
+    if (b === 'sem' || b === 'adulto') return true;
+    if (f.peso) return true;
+    if (f.gest) return gestacao && info.estado === 'ok' && info.meses >= 120;
+    if (f.naoGest && gestacao) return false;
+    if (info.estado !== 'ok') return false;
+    return f.de <= info.meses && (f.ate === null || f.ate === undefined || info.meses < f.ate);
   }
 };

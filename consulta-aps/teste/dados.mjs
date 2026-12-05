@@ -420,7 +420,32 @@ roda(path.join(PAG, 'seletor.js'), ';this.SL=SELETOR;');
   }
   ok('seletor: semAvisoAdol só em prenatal e puerperio', ids.every(id => !!SL.quadros[id]?.semAvisoAdol === ['prenatal', 'puerperio'].includes(id)));
   ok('seletor: aidpi nos 4 quadros do ponto de partida', ids.filter(id => SL.quadros[id]?.aidpi).sort().join() === 'arboviroses,asma,diarreia-aguda,tosse-cronica');
-  ok('seletor: não escreve dose', !DOSE.test(JSON.stringify(SL)));
+  /* Não escreve dose: vale para o seletor.js inteiro, inclusive os VALORES de `linhas`. Só as CHAVES de
+     `linhas` ficam fora, porque são cópia exata de um rótulo dos registros do copiloto (a checagem
+     "toda chave é rótulo que existe nos registros", abaixo, garante isso). Três rótulos trazem unidade
+     ("30 mL/min", "50 mg/kg", "100 mcg por jato"); a contagem abaixo trava esse número em 3. */
+  const linhas = SL.linhas || {};
+  ok('seletor: não escreve dose', !DOSE.test(JSON.stringify({ ...SL, linhas: Object.values(linhas) })));
+  const comUnid = Object.keys(linhas).filter(k => DOSE.test(k));
+  ok('linhas: 3 chaves dispensadas da checagem de dose por conterem unidade', comUnid.length === 3, comUnid.join(' | '));
+
+  /* faixa de idade por linha de dose: todo rótulo com palavra de idade, peso ou população tem faixa */
+  roda(path.join(PAG, 'seletor-logica.js'), ';this.SEL=SEL;');
+  const ROTS = new Set([ctx.P, ctx.A].flatMap(R => (R.classes || []).flatMap(c => (c.farmacos || []).flatMap(f => (f.dose || []).map(d => d.rot)))));
+  const PAL = ctx.SEL.PALAVRA_IDADE;
+  const faltam = PAL ? [...ROTS].filter(r => PAL.test(ctx.SEL.norm(r)) && !Object.prototype.hasOwnProperty.call(linhas, r)) : ['(sem SEL.PALAVRA_IDADE)'];
+  ok('linhas: todo rótulo com palavra de idade está na tabela', faltam.length === 0, faltam.length + ': ' + faltam.slice(0, 5).join(' | '));
+  const sobram = Object.keys(linhas).filter(k => !ROTS.has(k));
+  ok('linhas: toda chave é rótulo que existe nos registros', sobram.length === 0, sobram.join(' | '));
+  const bem = v => {
+    const ks = Object.keys(v).sort().join();
+    if (ks === 'peso') return v.peso === true;
+    if (ks === 'gest') return v.gest === true;
+    return (ks === 'ate,de' || (ks === 'ate,de,naoGest' && v.naoGest === true)) && typeof v.de === 'number' && v.de >= 0 &&
+      (v.ate === null || (typeof v.ate === 'number' && v.ate > v.de));
+  };
+  const mal = Object.keys(linhas).filter(k => !bem(linhas[k]));
+  ok('linhas: faixa bem formada', Object.keys(linhas).length > 0 && mal.length === 0, mal.join(' | '));
 }
 
 console.log(erros.length ? erros.map(e => ' ✗ ' + e).join('\n') + `\n\n${n - erros.length}/${n} ok` : `dados: ${n}/${n} ok`);

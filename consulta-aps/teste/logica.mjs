@@ -9,7 +9,8 @@ let n = 0; const erros = [];
 const ok = (nome, cond, det = '') => { n++; if (!cond) erros.push(nome + (det ? ' — ' + det : '')); };
 
 try { roda(path.join(PAG, 'seletor-logica.js'), ';this.SEL=SEL;'); } catch (e) { erros.push('carregar seletor-logica.js: ' + e.message); }
-const SEL = ctx.SEL;
+try { roda(path.join(PAG, 'seletor.js'), ';this.SL=SELETOR;'); } catch (e) { erros.push('carregar seletor.js: ' + e.message); }
+const SEL = ctx.SEL, SL = ctx.SL;
 
 if (SEL) {
   const lido = (i, m = '') => SEL.lerIdade(i, m);
@@ -62,6 +63,45 @@ if (SEL) {
   ok('cabe: 60 em [2,60)+[144,∞) → false', SEL.cabe([[2, 60], [144, null]], ok_(60)) === false);
   ok('cabe: não entendida em [0,36) → true', SEL.cabe([[0, 36]], NE) === true);
   ok('cabe: não entendida em [2,60)+[144,∞) → true', SEL.cabe([[2, 60], [144, null]], NE) === true);
+  /* faixa de idade por linha de dose (rótulos copiados dos registros do copiloto) */
+  const i = m => ({ estado: 'ok', meses: m });
+  const temLinha = typeof SEL.linhaVale === 'function' && typeof SEL.faixaLinha === 'function' && Object.prototype.toString.call(SEL.PALAVRA_IDADE) === '[object RegExp]';
+  ok('linhaVale, faixaLinha e PALAVRA_IDADE existem', temLinha);
+  if (temLinha && SL) {
+    const vale = (rot, info, marc = []) => SEL.linhaVale(rot, info, marc, SL);
+    const casosL = [
+      ['Faringoamigdalite estreptocócica — criança acima de 5 anos, adolescente e adulto (CAB 28)', [84, 168, 360], [36]],
+      ['Criança de 2 meses a 5 anos — infecção moderada de garganta (nesta idade vale esta linha, não a do CAB 28)', [36], [84, 1]],
+      ['Criança de 6 a 11 anos com asma — dose média', [96], [36, 168]],
+      ['Lactente de 29 dias a 8 meses — tratamento (recém-nascido até 28 dias: linha pela idade gestacional)', [4], [0.5, 12]],
+      ['Dose usual', [168, 360], [96]],
+      ['Adulto (18 anos ou mais) — reação tipo 2 (eritema nodoso hansênico) SEM neurite, orquite ou episclerite', [216], [168]],
+    ];
+    for (const [rot, sim, nao] of casosL) {
+      for (const m of sim) ok(`linhaVale ${m} m: ${rot.slice(0, 40)}`, vale(rot, i(m)) === true);
+      for (const m of nao) ok(`linha não vale ${m} m: ${rot.slice(0, 40)}`, vale(rot, i(m)) === false);
+    }
+    const GEST = 'Gestante sem anemia (Hb de 11 g/dL ou mais) — prevenção';
+    ok('gestante: 132 com prenatal vale', vale(GEST, i(132), ['prenatal']) === true);
+    ok('gestante: 180 com prenatal vale', vale(GEST, i(180), ['prenatal']) === true);
+    ok('gestante: 180 com puerperio vale', vale(GEST, i(180), ['puerperio']) === true);
+    ok('gestante: 180 sem prenatal não vale', vale(GEST, i(180), []) === false);
+    ok('gestante: 96 com prenatal não vale', vale(GEST, i(96), ['prenatal']) === false);
+    const NG = 'Adulto não gestante — anemia ferropriva, tratamento (PCDT)';
+    ok('não gestante: 180 sem prenatal vale', vale(NG, i(180), []) === true);
+    ok('não gestante: 180 com prenatal não vale', vale(NG, i(180), ['prenatal']) === false);
+    const PESO = '30 a 50 kg (criança ou adulto) — PQT-U Infantil, dose mensal supervisionada';
+    ok('peso: 36 vale', vale(PESO, i(36)) === true);
+    ok('peso: 360 vale', vale(PESO, i(360)) === true);
+    ok('peso: idade não entendida vale', vale(PESO, NE) === true);
+    for (const rot of [casosL[1][0], casosL[5][0], GEST, NG, 'Dose usual'])
+      ok('idade vazia: vale ' + rot.slice(0, 30), vale(rot, I(''), []) === true);
+    ok('Dose usual com idade não entendida não vale', vale('Dose usual', NE) === false);
+    ok('faixaLinha: fora da tabela é adulto', JSON.stringify(SEL.faixaLinha('Dose usual', SL)) === JSON.stringify({ de: 144, ate: null }));
+    ok('PALAVRA_IDADE casa "Criança"', SEL.PALAVRA_IDADE.test(SEL.norm('Criança — giardíase')));
+    ok('PALAVRA_IDADE casa "Recém-nascido"', SEL.PALAVRA_IDADE.test(SEL.norm('Recém-nascido (até 28 dias)')));
+    ok('PALAVRA_IDADE não casa "Dose usual"', !SEL.PALAVRA_IDADE.test(SEL.norm('Dose usual')));
+  }
   ok('norm: minúsculas, sem acento, espaços colapsados', SEL.norm('  Dor   de CABEÇA\tÓtima ') === 'dor de cabeca otima', SEL.norm('  Dor   de CABEÇA\tÓtima '));
 }
 
