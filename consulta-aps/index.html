@@ -973,9 +973,21 @@ function mioloHTML(){
         return '<li>' + (i.v ? '<span class="vf">VERIFICAR</span> ' : '') + esc(itemT(i)) +
                (i.f ? ' <small>(' + esc(i.f) + ')</small>' : '') + '</li>';
       }).join('') + '</ul>' +
-      (rf.fonte ? '<p class="fonte">Fonte: ' + esc(rf.fonte) + '</p>' : '') + '</details>';
+      (rf.fonte ? '<p class="fonte">Fonte: ' + esc(rf.fonte) + '</p>' : '') + '<p class="fonte escrito">' + esc(escritoTxt(q)) + '</p></details>';
   });
   return h + (busca.trim() ? resultadosHTML() : SELETOR.gavetas.map(gavetaHTML).join(''));
+}
+function fonteMaisAntiga(q){
+  var qx = qxDe(q), txt = [q.fonte, qx && qx.redflags && qx.redflags.fonte, qx && qx.formulario && qx.formulario.fonte].join(' | ');
+  var anos = txt.match(/(?:^|[^0-9])((?:19|20)[0-9]{2})(?![0-9])/g) || [], min = null;
+  anos.forEach(function(a){ var n = parseInt(a.replace(/[^0-9]/g, ''), 10); if (min === null || n < min) min = n; });
+  return min;
+}
+function escritoTxt(q){
+  var e = SELETOR.quadros[q.id] || {}, f = fonteMaisAntiga(q);
+  function mm(a){ return a.slice(5, 7) + '/' + a.slice(0, 4); }
+  return (e.escrito ? 'escrito em ' + mm(e.escrito) : '') + (f ? (e.escrito ? ' · ' : '') + 'fonte mais antiga: ' + f : '') +
+    (e.conferido ? ' · conferido em ' + mm(e.conferido) : '');
 }
 function quadrosHTML(){
   return '<section class="sec" id="s-quadros"><h2>Quadros desta consulta</h2>' +

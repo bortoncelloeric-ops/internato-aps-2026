@@ -477,6 +477,34 @@ ok('com algo preenchido, sair pede confirmação (beforeunload)', await ev(`(()=
 await clica('#bt-limpar');
 ok('Nova consulta apaga tudo', (await tudo()) === '' && await ev(`Object.keys(window.__consulta.estado()).length`) === 0);
 
+/* ---------- data de escrita e fonte mais antiga ---------- */
+await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]');
+{
+  const txt = await ev(`document.querySelector('.rf .escrito')?.textContent`);
+  const anoMin = await ev(`(()=>{const q=QUADROS.filter(x=>x.id==='cefaleia')[0], qx=QUEIXAS.filter(x=>x.id===q.queixa)[0]; const t=[q.fonte, qx&&qx.redflags&&qx.redflags.fonte, qx&&qx.formulario&&qx.formulario.fonte].join(' | ');
+    const a=(t.match(/(19|20)[0-9]{2}/g)||[]).map(Number); return Math.min(...a);})()`);
+  ok('data · cefaleia: .rf .escrito no formato', /^escrito em 10\/2026 · fonte mais antiga: [0-9]{4}$/.test(txt || ''), txt);
+  ok('data · cefaleia: o ano é o menor das três fontes', (txt || '').endsWith('fonte mais antiga: ' + anoMin), txt + ' / ' + anoMin);
+  await ev(`SELETOR.quadros.cefaleia.conferido = '2027-03'`); await clica('[data-marcado="cefaleia"]'); await clica('[data-esc="quadros"][data-v="cefaleia"]');
+  ok('data · com conferido, termina em " · conferido em 03/2027"', ((await ev(`document.querySelector('.rf .escrito')?.textContent`)) || '').endsWith(' · conferido em 03/2027'));
+}
+/* medidas no celular (390 x 800) */
+{
+  const botoesBaixos = () => ev(`[...document.querySelectorAll('#s-quadros button')].filter(b=>b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b=>b.textContent.trim().slice(0,30)+':'+Math.round(b.getBoundingClientRect().height)).join(' | ')`);
+  const semLateral = () => ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`);
+  await tela(390, 800, true, 2); await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]');
+  const topo = await ev(`document.querySelector('details.rf').getBoundingClientRect().top - document.querySelector('#s-quadros').getBoundingClientRect().top`);
+  ok('celular 390 · "Não perder" a menos de 800 px do topo do cartão', topo < 800, String(topo));
+  await vai(); await digita('[data-txt="idade"]', '14'); await ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); if(g) g.open=true;})()`); await espera(200);
+  ok('celular 390 · idade 14, gaveta queixa aberta, sem rolagem lateral', await semLateral());
+  const b14 = await botoesBaixos(); ok('celular 390 · idade 14: botões do cartão com 43,5 px ou mais', b14 === '', b14);
+  await vai(); await digita('[data-txt="idade"]', '8'); await ev(`(()=>{const g=document.querySelector('details.gaveta[data-gaveta="queixa"]'); if(g) g.open=true;})()`); await espera(200);
+  ok('celular 390 · idade 8: há um "mostrar" para abrir', (await clica('button[data-mostrar]')) === 'ok'); await espera(200);
+  ok('celular 390 · idade 8 com "mostrar" aberto: sem rolagem lateral', await semLateral());
+  const b8 = await botoesBaixos(); ok('celular 390 · idade 8 com "mostrar" aberto: botões com 43,5 px ou mais', b8 === '', b8);
+  await send('Emulation.clearDeviceMetricsOverride');
+}
+
 /* ---------- celular ---------- */
 for (const w of [360, 390]) {
   await tela(w, 800, true, 2); await vai();

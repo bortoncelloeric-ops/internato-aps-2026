@@ -380,6 +380,15 @@ if (EX) {
      !/prontu[aá]rio|\bcns\b|nascid|nascimento|\b\d{2}\/\d{2}\/(19|20)\d\d\b/i.test(valores), valores.slice(0, 120));
 }
 
+/* seletor: fonte mais antiga existe para todo quadro (o mesmo cálculo do app) */
+{
+  const qxs = Object.fromEntries(ctx.QX.map(x => [x.id, x]));
+  for (const q of Q) {
+    const x = qxs[q.queixa], t = [q.fonte, x?.redflags?.fonte, x?.formulario?.fonte].join(' | ');
+    ok('seletor: fonte mais antiga existe para todo quadro · ' + q.id, /(?:^|[^0-9])(19|20)[0-9]{2}(?![0-9])/.test(t));
+  }
+}
+
 /* seletor.js: gavetas, lugares, faixas e datas (só dado) */
 roda(path.join(PAG, 'seletor.js'), ';this.SL=SELETOR;');
 {
