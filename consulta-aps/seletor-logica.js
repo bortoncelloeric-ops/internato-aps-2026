@@ -182,14 +182,15 @@ var SEL = {
     var ach = Object.keys(melhor).sort(function (a, z) {
       return melhor[a].tier - melhor[z].tier || melhor[a].seq - melhor[z].seq;
     });
-    /* Falta: a frase da falta está contida na consulta ("dor no peito ao respirar"). Com letra errada,
-       só quando a consulta é a frase (senão "forte" aciona "corte"). A frase que casou também procura guia. */
+    /* Falta: a frase da falta (2 palavras ou mais) está contida na consulta ("dor no peito ao respirar").
+       Frase de uma palavra só, ou letra errada: só quando a consulta é a frase (senão "mama empedrada"
+       aciona "mama" e "forte" aciona "corte"). A frase que casou também procura guia. */
     function falta(typo) {
       var j, m, f;
       for (j = 0; j < (S.faltas || []).length; j++)
         for (m = 0; m < S.faltas[j].f.length; m++) {
           f = S.faltas[j].f[m];
-          if (SEL._cobre(f, texto, typo) && (!typo || SEL.casa(texto, f, true) === 'inteiro')) {
+          if (SEL._cobre(f, texto, typo) && ((!typo && SEL._palavras(f).length >= 2) || SEL.casa(texto, f, typo) === 'inteiro')) {
             if (r.faltas.indexOf(S.faltas[j].rot) < 0) r.faltas.push(S.faltas[j].rot);
             textos.push(f);
             break;

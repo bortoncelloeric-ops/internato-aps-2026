@@ -164,6 +164,15 @@ if (SEL && SL) {
   ok('frase longa sem falta por letra errada (forte x corte)', r.faltas.length === 0, JSON.stringify(r.faltas));
   r = B('forte');
   ok('achado exato segura a falta por letra errada (forte x corte)', r.faltas.length === 0 && ids(r.achados).includes('cefaleia'), JSON.stringify([r.faltas, ids(r.achados)]));
+  /* correção rodada 2: falta contida só vale para frase de falta de 2 palavras ou mais */
+  for (const t of ['mama empedrada', 'sangramento depois do parto', 'queimadura sem sentir', 'corte de cabelo']) {
+    r = B(t);
+    ok('falta de uma palavra não dispara contida: «' + t + '»', r.faltas.length === 0, JSON.stringify(r.faltas));
+    if (t !== 'corte de cabelo') ok('quadro de volta em achados: «' + t + '»', r.achados.length > 0 && r.achados[0].por === t, JSON.stringify(r.achados));
+  }
+  r = B('dor de barriga com soltura');
+  ok('dor de barriga com soltura: falta dor na barriga, diarreia em parecidos', r.faltas.includes('dor na barriga') && ids(r.parecidos).includes('diarreia-aguda') && r.achados.length === 0, JSON.stringify([r.faltas, ids(r.achados)]));
+  ok('falta de uma palavra segue pela regra antiga (mama, sangramento)', B('mama').faltas.includes('mama') && B('sangramento').faltas.includes('sangramento'));
   /* tabela de aceite */
   const linhas = fs.readFileSync(path.join(PAG, 'teste', 'aceite.tsv'), 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
   ok('aceite.tsv: 40 linhas ou mais', linhas.length >= 40, String(linhas.length));
