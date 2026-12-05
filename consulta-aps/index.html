@@ -87,9 +87,9 @@ details.gaveta .sub{flex-basis:100%; font-weight:400; color:var(--mut); padding-
 details.gaveta .pills{padding-bottom:.4rem}
 details.sint{flex-basis:100%; margin-top:.2rem}
 .cand{display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.2rem 0}
-.guia, .etq{font-size:var(--fs-sm); color:var(--mut); font-weight:400}
+.guia, .etq, .tem-dose{font-size:var(--fs-sm); color:var(--mut); font-weight:400}
 .fora{border-style:dashed}
-.aviso-faixa,.nao-usado{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
+.aviso-dose,.aviso-faixa,.nao-usado{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
 .aviso-idade{font-weight:600; margin:.2rem 0}
 .aviso-idade:empty{display:none}
 button.rastro{font-size:var(--fs-sm); color:var(--mut)}
@@ -460,6 +460,25 @@ function linhasDose(f){
   var cima = ds.filter(function(d){ return pref.some(function(l){ return d.rot.indexOf(l) === 0; }); });
   return cima.concat(ds.filter(function(d){ return cima.indexOf(d) < 0; }));
 }
+/* só as linhas que valem para a idade do topo: {d: linha, k: índice em f.dose}. Com adolescente, as que citam "adolescente" vêm primeiro. */
+function linhasValem(f, marc){
+  var info = idadeInfo(), tab = linhasDose(f);
+  var v = tab.filter(function(d){ return SEL.linhaVale(d.rot, info, marc, SELETOR); })
+             .map(function(d){ return {d: d, k: f.dose.indexOf(d)}; });
+  if (SEL.banda(info) === 'adolescente') {
+    var ad = v.filter(function(x){ return /adolescente/i.test(x.d.rot); });
+    v = ad.concat(v.filter(function(x){ return ad.indexOf(x) < 0; }));
+  }
+  return v;
+}
+function linhasVisiveis(f){ return linhasValem(f, S.quadros || []); }
+/* o quadro (revelado fora da faixa) tem algum fármaco do formulário com linha de dose para esta idade? */
+function temDose(q){
+  var marc = (S.quadros || []).concat([q.id]);
+  return (((formDe(q) || {}).farmacos || [])).some(function(x){
+    var f = FX[x.id]; return f && !f.v && linhasValem(f, marc).length > 0;
+  });
+}
 /* o chip preenche só a posologia: corta a explicação (" — …", ", para …", ", porque …", ", pois …") */
 function doseDoChip(val){ return String(val).split(' — ')[0].replace(/,\s+(para|porque|pois)\s[\s\S]*$/i, ''); }
 function fonteDose(f, d){ return (d.f || f.fonte) + (d.p ? ', p. ' + d.p : ''); }
@@ -685,7 +704,7 @@ function farmacoSelectHTML(r, i){
     var fs = ((formDe(q) || {}).farmacos || []).filter(function(x){ return FX[x.id]; });
     var ids = fs.map(function(x){ return x.id; }).filter(function(id){ return !listado[id]; });
     ids.forEach(function(id){ listado[id] = 1; });
-    if (ids.length) grupos.push([q.nome, ids]);
+    if (ids.length) grupos.push([q.nome + (cabeQ(q) ? '' : ' (escrito para adulto)'), ids]);
   });
   var outros = Object.keys(FX).filter(function(id){ return !listado[id]; })
     .sort(function(a, b){ return FX[a].nome.localeCompare(FX[b].nome, 'pt-BR'); });
@@ -716,14 +735,25 @@ function prescRowHTML(r, i, real){
     /* o campo fica ACIMA das referências: no celular, o que o toque preenche fica à vista */
     h += '<label class="campo"><span>' + (f ? 'Dose e posologia (digite ou toque numa referência abaixo)' : 'Dose e posologia') + '</span>' +
          '<input type="text" class="largo" data-presc="dose" data-i="' + i + '" value="' + esc(r.dose || '') + '"' + SEMCORR +
-         ' placeholder="500 mg, 1 comp, VO, 8/8 h por 7 dias"></label>';
+         ' placeholder="' + (SEL.banda(idadeInfo()) === 'crianca' ? 'dose e posologia' : '500 mg, 1 comp, VO, 8/8 h por 7 dias') + '"></label>';
   }
   if (f) {
     if (f.v) h += '<p class="papel"><span class="vf">VERIFICAR</span> sem fonte conferida — dose não exibida.</p>';
-    else h += '<div class="chips">' + linhasDose(f).map(function(d, k){
-      return '<button type="button" class="chip" data-chip="' + k + '" data-i="' + i + '"' + pressed(!!r.dose && r.dose === doseDoChip(d.val)) +
-             '><b>' + esc(d.rot) + '</b> ' + esc(d.val) + '<small>' + esc(fonteDose(f, d)) + '</small></button>';
-    }).join('') + '</div>';
+    else {
+      var vis = linhasVisiveis(f), banda = SEL.banda(idadeInfo());
+      var antiga = !!r.dose && linhasDose(f).some(function(d){
+        return r.dose === doseDoChip(d.val) && !vis.some(function(x){ return x.d === d; });
+      });
+      if (banda === 'sem' && vis.length) h += '<p class="aviso-dose">sem idade: as doses incluem as de adulto</p>';
+      if (banda === 'crianca' && !vis.length) h += '<p class="aviso-dose">criança: não há linha de dose para esta idade neste cartão; calcular pelo peso de hoje</p>';
+      if (banda === 'adolescente' && vis.some(function(x){ return !SEL.faixaLinha(x.d.rot, SELETOR).gest; })) h += '<p class="aviso-dose">adolescente: conferir no cartão se o fármaco e a dose valem para a idade e o peso</p>';
+      if (antiga) h += '<p class="aviso-dose">dose escolhida antes da idade: conferir</p>';
+      h += '<div class="chips">' + vis.map(function(x){
+        var d = x.d;
+        return '<button type="button" class="chip" data-chip="' + x.k + '" data-i="' + i + '"' + pressed(!!r.dose && r.dose === doseDoChip(d.val)) +
+               '><b>' + esc(d.rot) + '</b> ' + esc(d.val) + '<small>' + esc(fonteDose(f, d)) + '</small></button>';
+      }).join('') + '</div>';
+    }
   }
   if (real) h += '<button type="button" class="btn-mini" data-presc-del="' + i + '">remover</button>';
   return h + '</div>';
@@ -834,7 +864,8 @@ function botaoQ(id, rot, fora){
   var q = quadroPorId(id); if (!q) return '';
   var d = SELETOR.quadros[id], marcado = (S.quadros || []).indexOf(id) > -1;
   return '<button type="button" class="pill' + (fora ? ' fora' : '') + '" data-esc="quadros" data-v="' + esc(id) + '" data-multi="1"' + pressed(marcado) + '>' +
-    esc(rot || nomeQ(q)) + (d && d.etq ? ' <span class="etq">' + esc(d.etq) + '</span>' : '') + '</button>';
+    esc(rot || nomeQ(q)) + (d && d.etq ? ' <span class="etq">' + esc(d.etq) + '</span>' : '') +
+    (fora && temDose(q) ? ' <span class="tem-dose">tem dose para esta idade</span>' : '') + '</button>';
 }
 /* filtro pela idade: o que não cabe sai da lista com rastro; "mostrar" revela com aviso. Tudo em memória, fora de S. */
 var mostrando = {}, sintAberto = {};
@@ -1086,7 +1117,7 @@ document.addEventListener('click', function(e){
     reBloco(pb); atualiza();
   } else if (d.chip !== undefined) {
     var rc = linhaPresc(+d.i), pb2 = b.closest('[data-bloco]');
-    rc.dose = doseDoChip(linhasDose(FX[rc.farmaco])[+d.chip].val);
+    rc.dose = doseDoChip(FX[rc.farmaco].dose[+d.chip].val);
     reBloco(pb2); atualiza();
     var dz = pb2.querySelector('input[data-presc="dose"][data-i="' + d.i + '"]');
     if (dz) dz.scrollIntoView({block: 'nearest'});

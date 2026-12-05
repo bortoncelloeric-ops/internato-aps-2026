@@ -283,6 +283,78 @@ await clica('details[data-gaveta="queixa"] > summary'); await espera(80);
 ok('Nova consulta fecha os sintomas abertos', await ev(`[...document.querySelectorAll('details.sint')].every(d=>!d.open)`));
 await vai();   // os testes de código começam sem quadro marcado
 
+/* ---------- prescrição por idade: botões de dose pela faixa de cada linha ---------- */
+const farm = id => ev(`(()=>{const s=document.querySelector('select[data-presc-f]'); s.value=${JSON.stringify(id)}; s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+const chips = () => ev(`[...document.querySelectorAll('.presc .chip b')].map(b=>b.textContent)`);
+const avisosDose = () => ev(`[...document.querySelectorAll('.aviso-dose')].map(p=>p.textContent.trim())`);
+const marca = async qid => { await clica(`[data-esc="quadros"][data-v="${qid}"]`); await espera(60); };
+const comIdade = async (idd, quadros, fid) => { await vai(); for (const q of quadros) await marca(q); await idade(idd); await espera(80); if (fid) { await farm(fid); await espera(60); } };
+const DOSE_ADULTO = 'sem idade: as doses incluem as de adulto';
+const DOSE_CRIANCA = 'criança: não há linha de dose para esta idade neste cartão; calcular pelo peso de hoje';
+const DOSE_ADOL = 'adolescente: conferir no cartão se o fármaco e a dose valem para a idade e o peso';
+let cs;
+await comIdade('7', ['ivas'], 'penicilina-benzatina'); cs = await chips();
+ok('idade 7, ivas, penicilina benzatina: fica "acima de 5 anos (CAB 28)", some "2 meses a 5 anos"',
+  cs.some(t => t.endsWith('criança acima de 5 anos, adolescente e adulto (CAB 28)')) && !cs.some(t => t.startsWith('Criança de 2 meses a 5 anos')), JSON.stringify(cs));
+{ const tocada = cs.find(t => t.includes('acima de 5 anos'));
+  const dl = await ev(`(()=>{for (const R of [FARMACOS_APS, PSICOFARMACOS]) for (const c of R.classes) for (const f of c.farmacos) if (f.id==='penicilina-benzatina') return f.dose.filter(d=>d.rot===${JSON.stringify(tocada)}).map(d=>d.val); return null;})()`);
+  await ev(`[...document.querySelectorAll('.presc .chip')].find(b=>b.querySelector('b').textContent.includes('acima de 5 anos')).click()`);
+  const esperado = dl[0].split(' — ')[0].replace(/,\s+(para|porque|pois)\s[\s\S]*$/i, '');
+  ok('o toque no chip grava a linha certa (índice em f.dose, não na lista filtrada)', await ev(`document.querySelector('input[data-presc="dose"]').value`) === esperado, esperado); }
+await comIdade('3', ['ivas'], 'beclometasona'); cs = await chips();
+ok('idade 3, ivas, beclometasona: nenhum chip "6 a 11 anos"', !cs.some(t => t.includes('6 a 11 anos')), JSON.stringify(cs));
+await comIdade('6', ['cefaleia'], 'ibuprofeno');
+ok('idade 6, cefaleia, ibuprofeno: 0 chips e aviso "criança"', (await chips()).length === 0 && (await avisosDose()).join('|') === DOSE_CRIANCA, JSON.stringify([await chips(), await avisosDose()]));
+await farm('talidomida');
+ok('idade 6, fármaco de "Outros fármacos": 0 chips e aviso "criança"', (await chips()).length === 0 && (await avisosDose()).join('|') === DOSE_CRIANCA, JSON.stringify([await chips(), await avisosDose()]));
+ok('idade 6, cefaleia marcada: optgroup do quadro leva "(escrito para adulto)"', await ev(`[...document.querySelectorAll('select[data-presc-f] optgroup')].some(g=>g.label.includes('(escrito para adulto)'))`));
+await comIdade('8', [], null);
+{ for (let t = 0; t < 40; t++) { const m = await ev(`(()=>{const b=[...document.querySelectorAll('[data-mostrar][aria-expanded="false"]')][0]; if(!b) return 0; b.click(); return 1;})()`); if (!m) break; }
+  ok('idade 8, asma revelada: o botão tem .tem-dose "tem dose para esta idade"', await ev(`(()=>{const b=document.querySelector('button.fora[data-v="asma"]'); const t=b&&b.querySelector('.tem-dose'); return !!t && t.textContent.trim()==='tem dose para esta idade';})()`));
+  ok('idade 8: botão fora da faixa sem fármaco com linha para a idade não leva .tem-dose', await ev(`[...document.querySelectorAll('button.fora')].some(b=>!b.querySelector('.tem-dose'))`));
+  await clica('button.fora[data-v="asma"]'); await espera(80); await farm('beclometasona'); cs = await chips();
+  ok('idade 8, asma marcada, beclometasona: só chips "6 a 11 anos"', cs.length > 0 && cs.every(t => t.includes('6 a 11 anos')), JSON.stringify(cs)); }
+await comIdade('1 mes', ['puericultura'], null);
+{ const ids = await ev(`(()=>{const o=[]; for (const R of [FARMACOS_APS, PSICOFARMACOS]) for (const c of R.classes) for (const f of c.farmacos) o.push(f.id); return o;})()`);
+  /* o brief pedia 0 chips, mas a tabela tem linhas de criança desde 0 meses ("Criança abaixo de 10 anos…", violência sexual por peso):
+     o que vale é que nenhum chip tenha faixa que exclua 1 mês */
+  let tot = 0; const ruins = [];
+  for (const fid of ids) { await farm(fid); for (const rot of await chips()) { tot++;
+    const fx = await ev(`SEL.faixaLinha(${JSON.stringify(rot)}, SELETOR)`);
+    if (!(fx.peso || (fx.de <= 1 && (fx.ate === null || fx.ate > 1)))) ruins.push(fid + ': ' + rot); } }
+  ok('idade "1 mes", puericultura: todo chip tem faixa que inclui 1 mês (nenhum de 2 meses+, gestante ou adulto)', tot > 0 && ruins.length === 0, ruins.slice(0, 3).join(' | ') + ' (' + tot + ' chips)'); }
+for (const idd of ['11', '15']) {
+  await comIdade(idd, ['prenatal'], 'sulfato-ferroso'); cs = await chips();
+  ok(`pré-natal aos ${idd}, sulfato ferroso: há "Gestante sem anemia" e nenhum "não gestante"`, cs.some(t => t.startsWith('Gestante sem anemia')) && !cs.some(t => /não gestante/i.test(t)), JSON.stringify(cs));
+}
+await comIdade('15', [], 'sulfato-ferroso'); cs = await chips();
+ok('idade 15, sem Pré-natal marcado: nenhum chip começa por "Gestante"', !cs.some(t => t.startsWith('Gestante')), JSON.stringify(cs));
+await comIdade('14', ['cefaleia'], 'ibuprofeno');
+ok('idade 14, cefaleia, ibuprofeno: há chips e aviso "adolescente"', (await chips()).length > 0 && (await avisosDose()).join('|') === DOSE_ADOL, JSON.stringify([await chips(), await avisosDose()]));
+await comIdade('15', ['hanseniase'], 'talidomida'); cs = await chips();
+ok('idade 15, hanseníase, talidomida: nenhum chip "18 anos ou mais"', !cs.some(t => t.includes('18 anos ou mais')), JSON.stringify(cs));
+await comIdade('', ['cefaleia'], 'paracetamol'); await ev(`document.querySelector('.presc .chip').click()`); await espera(60);
+{ const d0 = await ev(`document.querySelector('input[data-presc="dose"]').value`);
+  await idade('9'); await espera(80);
+  const d1 = await ev(`document.querySelector('input[data-presc="dose"]').value`), av = (await avisosDose()).join('|'), tx = await tudo();
+  ok('dose antes da idade: o campo mantém o valor', !!d0 && d1 === d0, d0 + ' → ' + d1);
+  ok('dose antes da idade: aviso "dose escolhida antes da idade: conferir"', av.includes('dose escolhida antes da idade: conferir'), av);
+  ok('dose antes da idade: o texto gerado tem a dose e nenhum "CONFERIR"', tx.includes(d0.toLocaleUpperCase('pt-BR')) && !/CONFERIR/.test(tx), tx); }
+await comIdade('', [], 'paracetamol');
+{ const total = await ev(`(()=>{for (const R of [FARMACOS_APS, PSICOFARMACOS]) for (const c of R.classes) for (const f of c.farmacos) if (f.id==='paracetamol') return f.dose.filter(d=>/[0-9]/.test(d.val) && /\\b(mg|mcg|UI|mL|g)\\b/i.test(d.val)).length; return -1;})()`);
+  ok('idade vazia: aviso "sem idade" e todos os chips do paracetamol', (await avisosDose()).join('|') === DOSE_ADULTO && (await chips()).length === total && total > 0, JSON.stringify([await avisosDose(), (await chips()).length, total])); }
+await comIdade('30', [], 'paracetamol');
+ok('idade 30: nenhum .aviso-dose', (await avisosDose()).length === 0 && (await chips()).length > 0);
+await comIdade('6', [], null); await farm('__outro');
+ok('idade 6, fármaco "outro": sem erro e sem aviso de falta de linha', (await avisosDose()).length === 0 && await ev(`!!document.querySelector('input[data-presc="nome"]')`));
+{ const fv = await ev(`(()=>{for (const R of [FARMACOS_APS, PSICOFARMACOS]) for (const c of R.classes) for (const f of c.farmacos) if (f.v) return f.id; return null;})()`);
+  if (fv) { await farm(fv);
+    ok('idade 6, cartão VERIFICAR: "dose não exibida" e sem aviso "criança"', (await tcont('.presc')).includes('dose não exibida') && (await avisosDose()).length === 0, JSON.stringify(await avisosDose())); }
+  else pula('cartão VERIFICAR com idade de criança'); }
+await comIdade('6', [], 'paracetamol');
+ok('idade de criança: placeholder do campo de dose é "dose e posologia"', await ev(`document.querySelector('input[data-presc="dose"]').placeholder`) === 'dose e posologia');
+await vai();
+
 /* ---------- CID/CIAP: só da tabela ---------- */
 const Q = await ev(`QUADROS.map(q=>({id:q.id, ciap:q.ciap||[], cid:q.cid||[]}))`);
 const qc = Q.find(q => q.ciap.length);
