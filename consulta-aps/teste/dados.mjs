@@ -380,5 +380,48 @@ if (EX) {
      !/prontu[aá]rio|\bcns\b|nascid|nascimento|\b\d{2}\/\d{2}\/(19|20)\d\d\b/i.test(valores), valores.slice(0, 120));
 }
 
+/* seletor.js: gavetas, lugares, faixas e datas (só dado) */
+roda(path.join(PAG, 'seletor.js'), ';this.SL=SELETOR;');
+{
+  const SL = ctx.SL, ids = Q.map(q => q.id), idSet = new Set(ids);
+  const botoes = g => g.grupos.flatMap(gr => gr.botoes);
+  const alvos = b => b.q ? [b.q] : b.qs;
+  ok('seletor: ids das gavetas', SL.gavetas.map(g => g.id).join() === 'rotina,queixa,cronico,exame');
+  ok('seletor: todo quadro tem entrada', ids.every(id => SL.quadros[id]));
+  ok('seletor: toda entrada é de quadro que existe', Object.keys(SL.quadros).every(id => idSet.has(id)));
+  const usados = new Set(SL.gavetas.flatMap(g => botoes(g).flatMap(alvos)));
+  ok('seletor: todo quadro aparece em pelo menos um botão', ids.every(id => usados.has(id)), ids.filter(id => !usados.has(id)).join());
+  for (const g of SL.gavetas) {
+    ok('seletor ' + g.id + ': tem nome e subtítulo', !!g.nome && !!g.sub);
+    for (const gr of g.grupos) {
+      ok('seletor ' + g.id + '/' + gr.id + ': grupo não vazio', gr.botoes.length > 0);
+      for (const b of gr.botoes) {
+        const rot = b.rot || (b.q && Q.find(q => q.id === b.q)?.nome) || '';
+        ok('seletor ' + g.id + '/' + gr.id + ': botão aponta quadro que existe', alvos(b).every(id => idSet.has(id)), JSON.stringify(b));
+        ok('seletor ' + g.id + '/' + gr.id + ': rótulo com até 44 caracteres', b.rot === undefined || b.rot.length <= 44, b.rot);
+        ok('seletor ' + g.id + '/' + gr.id + ': botão tem rótulo', rot.length > 0, JSON.stringify(b));
+        if (b.sintoma) ok('seletor: sintoma ' + b.sintoma + ' tem 2 quadros ou mais', b.qs.length >= 2 && !!b.rot);
+      }
+    }
+  }
+  ok('seletor: ids dos grupos de Queixa', SL.gavetas[1].grupos.map(g => g.id).join() === 'cabeca,respira,peito,barriga,urina,pele,ossos,corpo');
+  ok('seletor: ids dos sintomas', SL.gavetas.flatMap(g => botoes(g)).filter(b => b.sintoma).map(b => b.sintoma).join() === 'tosse,falta-de-ar,febre');
+  const cont = g => new Set(botoes(g).flatMap(alvos)).size;
+  ok('seletor: quadros distintos por gaveta', SL.gavetas.map(cont).join() === '10,33,15,14', SL.gavetas.map(cont).join());
+  const T = { 'puericultura': [[0, 36]], 'crianca-2-10': [[24, 132]], 'adolescente': [[120, 240]], 'crianca-doente': [[2, 60]],
+    'ivas': [[2, null]], 'pneumonia': [[2, null]], 'prenatal': [[120, null]], 'puerperio': [[120, null]],
+    'rastreamento': [[216, null]], 'climaterio': [[480, null]], 'idoso': [[720, null]] };
+  for (const id of ids) {
+    const e = SL.quadros[id] || {};
+    ok('seletor ' + id + ': faixa bem formada', Array.isArray(e.faixas) && e.faixas.length > 0 && e.faixas.every(f => f.length === 2 && Number.isInteger(f[0]) && (f[1] === null || f[1] > f[0])));
+    ok('seletor ' + id + ': etq e txt presentes', !!e.etq && !!e.txt);
+    ok('seletor ' + id + ': escrito é aaaa-mm', /^[0-9]{4}-[0-9]{2}$/.test(e.escrito || ''), e.escrito);
+    ok('seletor ' + id + ': faixa igual à tabela do plano', JSON.stringify(e.faixas) === JSON.stringify(T[id] || [[144, null]]), JSON.stringify(e.faixas));
+  }
+  ok('seletor: semAvisoAdol só em prenatal e puerperio', ids.every(id => !!SL.quadros[id]?.semAvisoAdol === ['prenatal', 'puerperio'].includes(id)));
+  ok('seletor: aidpi nos 4 quadros do ponto de partida', ids.filter(id => SL.quadros[id]?.aidpi).sort().join() === 'arboviroses,asma,diarreia-aguda,tosse-cronica');
+  ok('seletor: não escreve dose', !DOSE.test(JSON.stringify(SL)));
+}
+
 console.log(erros.length ? erros.map(e => ' ✗ ' + e).join('\n') + `\n\n${n - erros.length}/${n} ok` : `dados: ${n}/${n} ok`);
 process.exit(erros.length ? 1 : 0);
