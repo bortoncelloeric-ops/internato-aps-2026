@@ -75,14 +75,20 @@ header{position:sticky; top:0; z-index:20; background:var(--acc); color:#fff; bo
   font-size:var(--fs-md); text-align:left; max-width:100%; overflow-wrap:anywhere}
 .pill[aria-pressed="true"]{background:var(--acc); border-color:var(--acc); color:#fff}
 .grp{font-size:var(--fs-sm); color:var(--mut); margin:.5rem 0 .2rem}
-/* temas da APS II no seletor: grupos que abrem com um toque */
-details.qgrupo{border-top:1px solid var(--line); margin-top:.5rem}
-details.qgrupo summary{display:flex; align-items:center; gap:.4rem; min-height:44px; cursor:pointer;
+/* seletor: quatro gavetas que abrem com um toque; botão de sintoma abre os candidatos */
+details.gaveta, details.sint{border-top:1px solid var(--line); margin-top:.5rem}
+details.gaveta summary, details.sint summary{display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-height:44px; cursor:pointer;
   font-size:var(--fs-md); font-weight:600; list-style:none}
-details.qgrupo summary::-webkit-details-marker{display:none}
-details.qgrupo summary::before{content:'▸'; color:var(--mut); width:1em}
-details.qgrupo[open] summary::before{content:'▾'}
-details.qgrupo .pills{padding-bottom:.4rem}
+details.gaveta summary::-webkit-details-marker, details.sint summary::-webkit-details-marker{display:none}
+details.gaveta summary::before, details.sint summary::before{content:'▸'; color:var(--mut); width:1em}
+details.gaveta[open] > summary::before, details.sint[open] > summary::before{content:'▾'}
+details.gaveta .cont{font-weight:400; color:var(--mut); font-size:var(--fs-sm)}
+details.gaveta .sub{flex-basis:100%; font-weight:400; color:var(--mut); padding-left:1.4rem}
+details.gaveta .pills{padding-bottom:.4rem}
+details.sint{flex-basis:100%; margin-top:.2rem}
+.cand{display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.2rem 0}
+.guia, .etq{font-size:var(--fs-sm); color:var(--mut); font-weight:400}
+#q-marcados{display:flex; flex-wrap:wrap; gap:.3rem}
 
 input[type=text], input[type=date], textarea, select{border:1px solid var(--line); border-radius:var(--rs);
   padding:.35rem .5rem; background:#fff; font-size:var(--fs-md); max-width:100%; min-width:0}
@@ -211,6 +217,8 @@ details.proib small{display:block; color:var(--mut); font-size:var(--fs-sm)}
 <script src="../copiloto/calculadoras.js"></script>
 <script src="codigos.js"></script>
 <script src="quadros.js"></script>
+<script src="seletor.js"></script>
+<script src="seletor-logica.js"></script>
 <script>
 (function(){
 'use strict';
@@ -275,7 +283,7 @@ var FICHA = [
 
   { id:'anamnese', titulo:'ANAMNESE', rot:'Anamnese', itens:[
     { tipo:'escolha', id:'sexo', rot:'Sexo', semTexto:true, opts:[op('F','F'), op('M','M')] },
-    { tipo:'texto', id:'idade', rot:'Idade', curto:true, ph:'50 ou 8 meses', idade:true },
+    { tipo:'texto', id:'idade', rot:'Idade', curto:true, ph:'50 ou 8 meses', idade:true, topo:true },
     { tipo:'tri', id:'comorb', rot:'Comorbidades', junto:true, sim:'portador{af} de {d}', simSemDet:'refere comorbidades',
       nao:'nega comorbidades', det:{tipo:'texto', ph:'HAS, DM2…'} },
     { tipo:'tri', id:'alergia', rot:'Alergia medicamentosa', junto:true, sim:'alergia a {d}', simSemDet:'refere alergia medicamentosa',
@@ -800,7 +808,7 @@ function secHTML(e){
   var sec = e.sec;
   var h = '<section class="sec" id="s-' + sec.id + '"><h2>' + esc(sec.rot) + '</h2>' +
     (sec.nota ? '<p class="nota">' + esc(sec.nota) + '</p>' : '');
-  var baseH = sec.itens.map(function(it, i){ return blocoHTML(it, sec.id + '-' + i); }).join(''), blocosH = '';
+  var baseH = sec.itens.map(function(it, i){ return it.topo ? '' : blocoHTML(it, sec.id + '-' + i); }).join(''), blocosH = '';
   e.blocos.forEach(function(bl){
     blocosH += '<div class="rotulo">' + esc(bl.b.rot || bl.q.nome) + (bl.q.fonte ? '<span class="fonte">' + esc(bl.q.fonte) + '</span>' : '') + '</div>' +
       bl.itens.map(function(it, i){ return blocoHTML(it, sec.id + '-' + bl.q.id + '-' + i); }).join('');
@@ -810,55 +818,80 @@ function secHTML(e){
   if (sec.atalho && e.blocos.length) h += '<button type="button" class="btn-atalho" data-atalho="' + sec.id + '">' + esc(sec.atalho.rot) + '</button>';
   return h + '</section>';
 }
-/* cartão do topo: escolhe os quadros e mostra o "não perder" de cada um. Não entra no texto. */
-function quadrosHTML(){
-  var qs = lista();
-  var grupo = function(rot, cod, l){
-    return l.length ? '<div role="group" aria-label="' + rot + '" data-qgrupo="' + cod + '"><div class="grp">' + rot + '</div>' +
-      pillsHTML('quadros', l.map(function(q){ return op(q.id, q.nome); }), true) + '</div>' : '';
-  };
-  /* tema da APS II: fechado até ter quadro marcado ou ser aberto; fechado à mão, continua fechado */
-  var sel = S.quadros || [];
-  var tema = function(g){
-    var l = qs.filter(function(q){ return q.grupo === g[0]; });
-    var aberto = g[0] in qgAberto ? qgAberto[g[0]] : l.some(function(q){ return sel.indexOf(q.id) > -1; });
-    return l.length ? '<details class="qgrupo" data-qgrupo="' + g[0] + '"' + (aberto ? ' open' : '') + '><summary>' + g[1] + ' (' + l.length + ')</summary>' +
-      pillsHTML('quadros', l.map(function(q){ return op(q.id, q.nome); }), true) + '</details>' : '';
-  };
-  var h = '<section class="sec" id="s-quadros"><h2>Quadros desta consulta</h2>' +
-    '<p class="nota">Cada quadro marcado acrescenta as perguntas dele à ficha e sugere CID/CIAP. Este cartão não entra no texto.</p>' +
-    (qs.length ? grupo('Programas da USF', 'programas', qs.filter(function(q){ return !q.grupo; })) +
-                 grupo('Outros quadros', 'outros', qs.filter(function(q){ return q.grupo === 'outros'; })) +
-                 GRUPOS_A2.map(tema).join('')
-               : '<p class="nota">quadros.js não carregou.</p>');
+/* cartão do topo: Idade, quatro gavetas de quadros e o "não perder" de cada quadro marcado. Não entra no texto. */
+function idadeInfo(){ return SEL.lerIdade(S.idade, S.meses); }
+function nomeQ(q){ var d = SELETOR.quadros[q.id]; return (d && d.nome) || q.nome; }
+function quadroPorId(id){ return lista().filter(function(q){ return q.id === id; })[0]; }
+function candidatosDe(b){ return b.q ? [b.q] : b.qs; }
+function botaoQ(id, rot){
+  var q = quadroPorId(id); if (!q) return '';
+  var d = SELETOR.quadros[id], marcado = (S.quadros || []).indexOf(id) > -1;
+  return '<button type="button" class="pill" data-esc="quadros" data-v="' + esc(id) + '" data-multi="1"' + pressed(marcado) + '>' +
+    esc(rot || nomeQ(q)) + (d && d.etq ? ' <span class="etq">' + esc(d.etq) + '</span>' : '') + '</button>';
+}
+function gavetaHTML(g){
+  var sel = S.quadros || [], todos = {}, n = 0, marcado = false;
+  g.grupos.forEach(function(gr){ gr.botoes.forEach(function(b){ candidatosDe(b).forEach(function(id){
+    if (!quadroPorId(id) || todos[id]) return;
+    todos[id] = 1; n++; if (sel.indexOf(id) > -1) marcado = true;
+  }); }); });
+  var aberto = g.id in gvAberto ? gvAberto[g.id] : marcado;
+  var h = '<details class="gaveta" data-gaveta="' + g.id + '"' + (aberto ? ' open' : '') + '><summary><b>' + esc(g.nome) +
+    '</b> <span class="cont">' + n + ' de ' + n + '</span><small class="sub">' + esc(g.sub) + '</small></summary>';
+  g.grupos.forEach(function(gr){
+    h += '<div class="gr" data-grupo="' + gr.id + '">' + (gr.nome ? '<div class="grp">' + esc(gr.nome) + '</div>' : '') + '<div class="pills">';
+    gr.botoes.forEach(function(b){
+      if (b.q) { h += botaoQ(b.q, b.rot); return; }
+      h += '<details class="sint" data-sintoma="' + b.sintoma + '"><summary>' + esc(b.rot) + '</summary>';
+      b.qs.forEach(function(id){
+        var q = quadroPorId(id), qx = q && qxDe(q);
+        if (q) h += '<div class="cand">' + botaoQ(id) + '<span class="guia">' + esc(qx ? qx.nome : '') + '</span></div>';
+      });
+      h += '</details>';
+    });
+    h += '</div></div>';
+  });
+  return h + '</details>';
+}
+function mioloHTML(){
+  var h = '<div id="q-marcados">';
+  quadrosSel().forEach(function(q){
+    h += '<button type="button" class="pill" data-esc="quadros" data-v="' + esc(q.id) + '" data-marcado="' + esc(q.id) + '" aria-pressed="true">' + esc(nomeQ(q)) + ' ×</button>';
+  });
+  h += '</div>';
   quadrosSel().forEach(function(q){
     var qx = qxDe(q), rf = qx && qx.redflags;
     if (!rf || !(rf.itens || []).length) return;
-    h += '<details class="rf" data-rf="' + q.id + '"' + (rfAberto[q.id] === false ? '' : ' open') + '><summary>Não perder — ' + esc(q.nome) + '</summary><ul>' +
+    h += '<details class="rf" data-rf="' + q.id + '"' + (rfAberto[q.id] === false ? '' : ' open') + '><summary>Não perder — ' + esc(nomeQ(q)) + '</summary><ul>' +
       rf.itens.map(function(i){
         return '<li>' + (i.v ? '<span class="vf">VERIFICAR</span> ' : '') + esc(itemT(i)) +
                (i.f ? ' <small>(' + esc(i.f) + ')</small>' : '') + '</li>';
       }).join('') + '</ul>' +
       (rf.fonte ? '<p class="fonte">Fonte: ' + esc(rf.fonte) + '</p>' : '') + '</details>';
   });
-  return h + '</section>';
+  return h + SELETOR.gavetas.map(gavetaHTML).join('');
 }
+function quadrosHTML(){
+  return '<section class="sec" id="s-quadros"><h2>Quadros desta consulta</h2>' +
+    '<p class="nota">Cada quadro marcado acrescenta as perguntas dele à ficha e sugere CID/CIAP. Este cartão não entra no texto.</p>' +
+    '<div id="q-cabeca">' + itemHTML(ITEM.idade) + '</div>' +
+    '<div id="q-miolo">' + (lista().length ? mioloHTML() : '<p class="nota">quadros.js não carregou.</p>') + '</div></section>';
+}
+function reMiolo(){ document.getElementById('q-miolo').innerHTML = mioloHTML(); }
+function reSecoes(){ indexa(); document.getElementById('secoes').innerHTML = efetiva().map(secHTML).join(''); }
 
 var elFicha = document.getElementById('ficha'), elSaida = document.getElementById('saida');
 var rfAberto = {};
-/* temas da APS II, com os nomes do seletor do copiloto; o estado aberto de cada um fica só em memória */
-var GRUPOS_A2 = [['A2-Cardiorrenal-Metabolica', 'Cardiorrenal-metabólica'], ['A2-Digestivo-Nutricional', 'Digestivo-nutricional'],
-  ['A2-Respiratoria', 'Respiratória'], ['A2-Neuromusculoesqueletica', 'Neuromuscular e musculoesquelética'],
-  ['A2-Demanda-Comum', 'Outras queixas comuns']];
-var qgAberto = {};
+/* gavetas do seletor: o estado aberto/fechado de cada uma fica só em memória */
+var gvAberto = {};
 document.addEventListener('toggle', function(e){
   var d = e.target; if (d.dataset && d.dataset.rf) rfAberto[d.dataset.rf] = d.open;
-  if (d.dataset && d.dataset.qgrupo) qgAberto[d.dataset.qgrupo] = d.open;
+  if (d.dataset && d.dataset.gaveta) gvAberto[d.dataset.gaveta] = d.open;
 }, true);
 function render(){
   indexa();
   elFicha.innerHTML = '<div class="didatico' + (didatico ? '' : ' hide') + '">Caso de exemplo carregado — MODELO DIDÁTICO, não é paciente.</div>' +
-    quadrosHTML() + efetiva().map(secHTML).join('') +
+    quadrosHTML() + '<div id="secoes">' + efetiva().map(secHTML).join('') + '</div>' +
     '<datalist id="dl-farmacos">' + Object.keys(FX).map(function(k){ return '<option value="' + esc(FX[k].nome) + '">'; }).join('') + '</datalist>' +
     ['ciap', 'cid'].map(function(t){
       return '<datalist id="dl-' + t + '">' + Object.keys(COD[t] || {}).map(function(c){ return '<option value="' + esc(c + ' — ' + COD[t][c].d) + '">'; }).join('') + '</datalist>';
@@ -898,7 +931,7 @@ function linhaPresc(i){
   return S.presc[i];
 }
 function limpar(){
-  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; qgAberto = {}; render(); window.scrollTo(0, 0); }
+  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; gvAberto = {}; render(); window.scrollTo(0, 0); }
 }
 /* respostas que somem do texto se o quadro q for desmarcado (itens que só ele mostra) */
 function respostasSo(qid){
@@ -959,7 +992,8 @@ document.addEventListener('click', function(e){
       else { sel = sel.filter(function(x){ return !so[x]; }); sel.push(d.v); }
     } else sel = [d.v];
     if (sel.length) S[d.esc] = sel; else delete S[d.esc];
-    if (d.esc === 'quadros' || d.esc === 'sexo') { render(); return; }
+    if (d.esc === 'quadros') { reMiolo(); reSecoes(); atualiza(); return; }
+    if (d.esc === 'sexo') { render(); return; }
     if (/^cod\./.test(d.esc)) { var cb = elFicha.querySelector('[data-bloco="cod"]'); cb.innerHTML = itemHTML(ITEM.cod); atualiza(); return; }
     reBloco(b); atualiza();
   } else if (d.add) {
@@ -1053,7 +1087,7 @@ function copiar(txt, btn){
    prescrição fica vazia de propósito: exemplo não apresenta dose como conduta. */
 function carregaExemplo(){
   if (!vazioS() && !confirm('Substituir o que foi preenchido pelo caso de exemplo?')) return;
-  didatico = true;
+  didatico = true; gvAberto = {};
   S = typeof EXEMPLO !== 'undefined' ? JSON.parse(JSON.stringify(EXEMPLO)) : {};
   render(); window.scrollTo(0, 0);
 }
@@ -1063,7 +1097,7 @@ lista().forEach(qxDe);   // queixa inexistente: avisa no console já na carga
 render();
 if (location.hash === '#exemplo') { S = {}; carregaExemplo(); }
 /* para os testes (teste/teste.mjs) lerem o texto de cada campo sem raspar a tela */
-window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; } };
+window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; }, idade: idadeInfo };
 })();
 </script>
 </body>

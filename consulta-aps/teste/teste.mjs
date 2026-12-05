@@ -28,8 +28,10 @@ let nav = 0;
 const vai = async (hash = '') => { await send('Page.navigate', { url: APP + '?n=' + (++nav) + hash }); await espera(900); };
 const tudo = () => ev(`window.__consulta.gerarTexto()`);
 const campo = c => ev(`window.__consulta.textoCampo(${JSON.stringify(c)})`);
-const clica = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)}); if(!b) return 'NAO ACHOU'; b.click(); return 'ok';})()`);
-const digita = (sel, v) => ev(`(()=>{const i=document.querySelector(${JSON.stringify(sel)}); if(!i) return 'NAO ACHOU'; i.value=${JSON.stringify(v)}; i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok';})()`);
+const clica = async sel => { const r = await ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)}); if(!b) return 'NAO ACHOU'; b.click(); return 'ok';})()`);
+  if (r !== 'ok') ok('ajudante achou ' + sel, false); return r; };
+const digita = async (sel, v) => { const r = await ev(`(()=>{const i=document.querySelector(${JSON.stringify(sel)}); if(!i) return 'NAO ACHOU'; i.value=${JSON.stringify(v)}; i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok';})()`);
+  if (r !== 'ok') ok('ajudante achou ' + sel, false); return r; };
 const tela = async (w, h, mobile, scale) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile });
 let n = 0, falhas = 0, pulos = 0;
 const ok = (nome, cond, info = '') => { n++; if (!cond) falhas++; console.log((cond ? '  ok   ' : ' FALHA ') + nome + (cond ? '' : '  → ' + info)); };
@@ -118,36 +120,60 @@ await ev(`(()=>{const s=document.querySelector('select[data-presc-f]'); s.value=
 const climaFluox = await ev(`(document.querySelector('.chip b')||{}).textContent`);
 ok('quadro Climatério → fluoxetina: o 1º botão de dose é "Climatério — fogacho"', /^Climatério — fogacho/.test(climaFluox), climaFluox);
 
-/* ---------- seletor: os temas da APS II são grupos que abrem (innerText vem vazio em <details> fechado: por open e querySelectorAll) ---------- */
+/* ---------- seletor: Idade no topo, quatro gavetas, botão de sintoma, Marcados (innerText vem vazio em <details> fechado: textContent) ---------- */
 await vai();
-const QG = await ev(`QUADROS.map(q=>({id:q.id, g:q.grupo||''}))`);
-const qA2 = QG.filter(q => /^A2-/.test(q.g));
-const TEMAS = await ev(`[...document.querySelectorAll('#s-quadros details.qgrupo')].map(d=>({g:d.dataset.qgrupo, open:d.open,
-  s:d.querySelector('summary').textContent, pills:[...d.querySelectorAll('[data-esc="quadros"]')].map(b=>b.dataset.v)}))`);
-ok('seletor: cada tema da APS II com quadro é um grupo', TEMAS.length > 0 && TEMAS.length === new Set(qA2.map(q => q.g)).size, JSON.stringify(TEMAS.map(t => t.g)));
-ok('seletor: os temas da APS II vêm fechados', TEMAS.every(t => !t.open), TEMAS.filter(t => t.open).map(t => t.g).join(', '));
-ok('seletor: cada tema traz a contagem e só os quadros dele', TEMAS.every(t => t.s.endsWith(' (' + t.pills.length + ')') &&
-  t.pills.join() === qA2.filter(q => q.g === t.g).map(q => q.id).join()), TEMAS.map(t => t.s).join(' | '));
-const deCima = await ev(`[...document.querySelectorAll('#s-quadros [data-qgrupo="programas"] [data-esc="quadros"], #s-quadros [data-qgrupo="outros"] [data-esc="quadros"]')].map(b=>b.dataset.v)`);
-const aps1 = QG.filter(q => !/^A2-/.test(q.g)).map(q => q.id);
-ok('seletor: os 18 quadros da APS I continuam nos dois grupos de cima', aps1.length === 18 && deCima.slice().sort().join() === aps1.slice().sort().join(), deCima.length + ' de ' + aps1.length);
-const t0 = TEMAS[0]?.g, q0 = TEMAS[0]?.pills[0];
-if (t0) {
-  const aberto = g => ev(`document.querySelector('details[data-qgrupo="${g}"]').open`);
-  await clica(`details[data-qgrupo="${t0}"] > summary`); await espera(80);
-  ok('seletor: um toque abre o tema', await aberto(t0));
-  await clica(`[data-esc="quadros"][data-v="${q0}"]`); await espera(80);
-  const bloco0 = await ev(`(()=>{const it=Object.values(QUADROS.find(q=>q.id==='${q0}').blocos)[0].itens.find(i=>i.id);
-    return !!document.querySelector('#ficha section:not(#s-quadros) [data-bloco="'+it.id+'"]');})()`);
-  ok('seletor: marcar o quadro do tema põe o bloco dele na ficha', bloco0, q0);
-  ok('seletor: o tema continua aberto depois do redesenho', await aberto(t0));
-  await clica(`[data-esc="quadros"][data-v="${q0}"]`); await espera(80);
-  ok('seletor: desmarcar não fecha o tema sozinho', await aberto(t0));
-  await clica(`[data-esc="quadros"][data-v="${q0}"]`); await espera(80);
-  await clica(`details[data-qgrupo="${t0}"] > summary`); await espera(80);
-  await clica(`[data-esc="quadros"][data-v="${aps1[0]}"]`); await espera(80);
-  ok('seletor: tema fechado à mão continua fechado quando a tela redesenha', !(await aberto(t0)));
-} else pula('tema da APS II para abrir');
+const SELD = await ev(`SELETOR.gavetas.map(g=>({id:g.id, sub:g.sub, v:new Set([].concat(...g.grupos.map(gr=>[].concat(...gr.botoes.map(b=>b.q?[b.q]:b.qs))))).size}))`);
+const GAV = await ev(`[...document.querySelectorAll('#q-miolo details.gaveta')].map(d=>({id:d.dataset.gaveta, open:d.open,
+  s:d.querySelector('summary').textContent, cont:d.querySelector('.cont').textContent}))`);
+ok('seletor: quatro gavetas na ordem', GAV.map(g => g.id).join() === 'rotina,queixa,cronico,exame', GAV.map(g => g.id).join());
+ok('seletor: o summary de cada gaveta traz o subtítulo do dado', GAV.length === 4 && GAV.every((g, i) => g.s.includes(SELD[i].sub)), JSON.stringify(GAV.map(g => g.s)));
+ok('seletor: todas fechadas na carga', GAV.every(g => !g.open));
+ok('seletor: contador conta quadros distintos', GAV.map(g => g.cont.trim()).join('|') === '10 de 10|33 de 33|15 de 15|14 de 14', GAV.map(g => g.cont).join('|'));
+const dvs = await ev(`[...new Set([...document.querySelectorAll('#q-miolo [data-esc="quadros"][data-v]')].map(b=>b.dataset.v))].sort().join()`);
+const idsQ = await ev(`QUADROS.map(q=>q.id).sort().join()`);
+ok('seletor: todo quadro tem botão no DOM com idade vazia', dvs === idsQ, dvs);
+const aberto = g => ev(`document.querySelector('details[data-gaveta="${g}"]').open`);
+await clica(`details[data-gaveta="exame"] > summary`); await espera(80);
+ok('seletor: um toque abre a gaveta', await aberto('exame'));
+await clica(`details[data-gaveta="exame"] [data-esc="quadros"][data-v="has-dm"]`); await espera(80);
+const blocoDm = await ev(`(()=>{const it=Object.values(QUADROS.find(q=>q.id==='has-dm').blocos)[0].itens.find(i=>i.id);
+  return !!document.querySelector('#secoes [data-bloco="'+it.id+'"]');})()`);
+ok('seletor: marcar põe o bloco do quadro na ficha', blocoDm);
+ok('seletor: gaveta continua aberta depois do redesenho', await aberto('exame'));
+const pres = await ev(`[...document.querySelectorAll('#q-miolo [data-esc="quadros"][data-v="has-dm"]')].map(b=>b.getAttribute('aria-pressed'))`);
+ok('seletor: marcado num lugar aparece marcado nos outros', pres.length >= 3 && pres.every(x => x === 'true'), pres.join());
+ok('seletor: gaveta com marcado abre sozinha (queixa e crônico também)', (await aberto('queixa')) && (await aberto('cronico')));
+const marc = await ev(`document.getElementById('q-marcados').textContent`);
+ok('seletor: Marcados mostra o nome do quadro', /HAS \/ DM/.test(marc), marc);
+await clica(`#q-marcados [data-marcado="has-dm"]`); await espera(80);
+ok('seletor: "×" de quadro sem resposta desmarca', (await ev(`(S=>JSON.stringify(window.__consulta.estado().quadros||[]))()`)) === '[]');
+/* marcar pelo rótulo "Açúcar alto no exame" e responder algo: o × pede confirmação */
+await ev(`[...document.querySelectorAll('details[data-gaveta="exame"] [data-esc="quadros"]')].find(b=>b.textContent.indexOf('Açúcar alto no exame')===0).click()`); await espera(80);
+ok('seletor: marcar pelo rótulo "Açúcar alto no exame" põe HAS / DM em Marcados', /HAS \/ DM/.test(await ev(`document.getElementById('q-marcados').textContent`)));
+await ev(`(()=>{const q=QUADROS.find(q=>q.id==='has-dm'); const it=Object.values(q.blocos)[0].itens.find(i=>i.tipo==='tri'); document.querySelector('#secoes [data-tri="'+it.id+'"][data-v="sim"]').click();})()`); await espera(80);
+const dlgM = dialogos.length;
+await clica(`#q-marcados [data-marcado="has-dm"]`); await espera(80);
+ok('seletor: "×" de quadro com resposta pede confirmação', dialogos.length === dlgM + 1, dialogos.slice(dlgM).join());
+await vai();
+await clica(`details[data-gaveta="rotina"] > summary`); await espera(80);
+await clica(`details[data-gaveta="rotina"] [data-esc="quadros"][data-v="rastreamento"]`); await espera(80);
+ok('seletor: marcar pela Rotina um quadro que também está em Exame abre as duas', (await aberto('rotina')) && (await aberto('exame')));
+await clica(`details[data-gaveta="rotina"] > summary`); await espera(80);
+await clica(`details[data-gaveta="exame"] [data-esc="quadros"][data-v="anemia"]`); await espera(80);
+ok('seletor: gaveta fechada à mão continua fechada quando a tela redesenha', !(await aberto('rotina')));
+await vai();
+const SINT = await ev(`(()=>{const d=document.querySelector('details.sint[data-sintoma="tosse"]'); if(!d) return null;
+  return [...d.querySelectorAll('[data-esc="quadros"]')].map(b=>({v:b.dataset.v, g:(b.nextElementSibling||{}).textContent||''}));})()`);
+ok('seletor: sintoma abre os candidatos (tosse tem 5, cada um com o nome do guia)', SINT && SINT.length === 5 && SINT.every(x => x.g.trim().length > 0), JSON.stringify(SINT));
+const idadeN = await ev(`[document.querySelectorAll('[data-txt="idade"]').length, !!document.querySelector('#q-cabeca [data-txt="idade"]')].join()`);
+ok('seletor: Idade só no topo', idadeN === '1,true', idadeN);
+await clica('[data-esc="quadros"][data-v="has-dm"]'); await espera(80);
+const ordem = await ev(`(()=>{const rf=document.querySelector('#q-miolo details.rf'), g=document.querySelector('#q-miolo details.gaveta');
+  return !!rf && !!(rf.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING);})()`);
+ok('seletor: Não perder vem antes das gavetas', ordem);
+await ev(`document.querySelector('details[data-gaveta="rotina"]').open=true`); await espera(50);
+await clica('#bt-limpar'); await espera(80);
+ok('seletor: Nova consulta fecha as gavetas', (await ev(`[...document.querySelectorAll('#q-miolo details.gaveta')].every(d=>!d.open)`)));
 await vai();   // os testes de código começam sem quadro marcado
 
 /* ---------- CID/CIAP: só da tabela ---------- */
@@ -211,8 +237,8 @@ if (comDum) {
 /* desmarcar quadro com resposta pede confirmação */
 await vai(); await clica(`[data-esc="quadros"][data-v="${QS[0]}"]`);
 await ev(`document.querySelector('[data-bloco] .tri button[data-v="sim"]') && [...document.querySelectorAll('#ficha .rotulo + .bloco .tri button[data-v="sim"]')].slice(-1)[0].click()`);
-const d0 = dialogos.length; await clica(`[data-esc="quadros"][data-v="${QS[0]}"]`);
-ok('desmarcar quadro com resposta pede confirmação', dialogos.length === d0 + 1 && /tira do texto/.test(dialogos.at(-1) || ''), dialogos.at(-1));
+const dlg0 = dialogos.length; await clica(`[data-esc="quadros"][data-v="${QS[0]}"]`);
+ok('desmarcar quadro com resposta pede confirmação', dialogos.length === dlg0 + 1 && /tira do texto/.test(dialogos.at(-1) || ''), dialogos.at(-1));
 
 /* ---------- exemplo palavra por palavra ---------- */
 await vai('#exemplo');
