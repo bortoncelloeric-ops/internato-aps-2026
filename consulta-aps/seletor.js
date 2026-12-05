@@ -72,7 +72,7 @@ var SELETOR = {
         { id: 'cronico', nome: '', botoes: [
           { q: 'has-dm' },
           { q: 'dislipidemia' },
-          { q: 'obesidade' },
+          { q: 'obesidade', rot: 'Obesidade' },
           { q: 'ic' },
           { q: 'drc' },
           { q: 'asma' },
