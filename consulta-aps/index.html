@@ -37,7 +37,9 @@ header{position:sticky; top:0; z-index:20; background:var(--acc); color:#fff; bo
 .hbt:hover{background:rgba(255,255,255,.24)}
 .hbt.forte{background:#fff; color:var(--acc-d); border-color:#fff; font-weight:600}
 .hbt.copiou{background:var(--acc-w)}
-.pulo{display:flex; overflow-x:auto; padding:0 .5rem; scrollbar-width:none}
+.pulo{display:flex; overflow-x:auto; padding:0 .5rem; scrollbar-width:none;
+  /* esmaecido na borda direita: diz que a faixa continua */
+  -webkit-mask-image:linear-gradient(to right, #000 85%, transparent); mask-image:linear-gradient(to right, #000 85%, transparent)}
 .pulo::-webkit-scrollbar{display:none}
 .pulo a{flex:0 0 auto; display:inline-flex; align-items:center; min-height:44px; padding:0 .6rem;
   color:#fff; text-decoration:none; font-size:var(--fs-md); white-space:nowrap}
@@ -91,6 +93,7 @@ details.sint{flex-basis:100%; margin-top:.2rem}
 .guia, .etq, .tem-dose{font-size:var(--fs-sm); color:var(--mut); font-weight:400}
 .fora{border-style:dashed}
 .aviso-dose,.aviso-faixa,.nao-usado{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
+.aviso-dose{color:inherit; font-weight:600}
 .aviso-idade{font-weight:600; margin:.2rem 0}
 .aviso-idade:empty{display:none}
 button.rastro{font-size:var(--fs-sm); color:var(--mut)}
@@ -137,8 +140,8 @@ details.rf{background:var(--red-w); border-left:3px solid var(--red); border-rad
   padding:0 .8rem .5rem; margin:.7rem 0 0}
 details.rf summary{color:var(--red); font-weight:700; font-size:var(--fs-md); min-height:44px;
   display:flex; align-items:center; cursor:pointer}
-details.rf ul, details.proib ul{margin:.2rem 0 .3rem; padding-left:1.1rem; font-size:var(--fs-md)}
-details.rf li, details.proib li{margin:.2rem 0}
+details.rf ul, div.proib ul{margin:.2rem 0 .3rem; padding-left:1.1rem; font-size:var(--fs-md)}
+details.rf li, div.proib li{margin:.2rem 0}
 details.rf li{overflow-wrap:anywhere}
 details.rf li small{color:var(--mut); font-size:var(--fs-sm)}
 /* citação a um toque: a marca curta fica na linha; a citação completa abre no mesmo lugar */
@@ -154,9 +157,9 @@ details.cit[open] > .cit-txt{display:block; color:var(--mut); font-size:var(--fs
 details.cit-bloco{display:block}
 .rotulo details.cit{text-transform:none; letter-spacing:normal}
 p.fonte{font-size:var(--fs-sm); color:var(--mut); margin:.2rem 0 0}
-details.proib{border:1px solid var(--line); border-radius:var(--rm); padding:0 .8rem .4rem; margin-top:.6rem}
-details.proib summary{font-weight:600; font-size:var(--fs-md); min-height:44px; display:flex; align-items:center; cursor:pointer}
-details.proib small{display:block; color:var(--mut); font-size:var(--fs-sm)}
+div.proib{border:1px solid var(--line); border-radius:var(--rm); padding:0 .8rem .4rem; margin-top:.6rem}
+div.proib .proib-t{font-weight:700; font-size:var(--fs-md); min-height:44px; display:flex; align-items:center}
+div.proib small{display:block; color:var(--mut); font-size:var(--fs-sm)}
 
 /* O texto sai em blocos, um por campo do sistema da USF, cada um com o próprio Copiar. */
 .saida{align-self:start}
@@ -205,7 +208,7 @@ details.proib small{display:block; color:var(--mut); font-size:var(--fs-sm)}
   </div>
   <nav class="pulo" aria-label="Seções">
     <a href="#s-quadros">Quadros</a><a href="#s-qp">Queixa</a><a href="#s-anamnese">Anamnese</a>
-    <a href="#s-ef">Exame físico</a><a href="#s-conduta">Conduta</a><a href="#s-codigos">CID/CIAP</a><a href="#s-texto">Texto</a>
+    <a href="#s-ef">Exame físico</a><a href="#s-conduta">Conduta</a><a href="#s-codigos">CID/CIAP</a>
   </nav>
 </header>
 
@@ -776,16 +779,17 @@ function prescRowHTML(r, i, real){
 }
 function prescHTML(){
   var rows = S.presc && S.presc.length ? S.presc : null;
-  var h = '<div class="rotulo">Prescrição</div>' +
-    (rows || [{}]).map(function(r, i){ return prescRowHTML(r, i, !!rows); }).join('') +
-    '<button type="button" class="btn-mini" data-presc-add="1">+ prescrição</button>';
-  var pr = proibidosSel();
+  var h = '<div class="rotulo">Prescrição</div>', pr = proibidosSel();
+  /* o "Não combinar" fica à vista antes do fármaco: o título sempre; mecanismo e fonte a um toque */
   if (pr.length) {
-    h += '<details class="proib"><summary>Não combinar nestes quadros (' + pr.length + ')</summary><ul>' +
-      pr.map(function(p){ return '<li><b>' + esc(p.t) + '</b> ' + esc(p.d || '') + (p.f ? '<small>' + esc(p.f) + '</small>' : '') + '</li>'; }).join('') +
-      '</ul></details>';
+    h += '<div class="proib"><div class="proib-t">Não combinar nestes quadros</div><ul>' +
+      pr.map(function(p){
+        var det = (p.d ? esc(p.d) : '') + (p.f ? '<small>' + esc(p.f) + '</small>' : '');
+        return '<li><b>' + esc(p.t) + '</b>' + (det ? ' ' + citHTML('por quê e fonte', det) : '') + '</li>';
+      }).join('') + '</ul></div>';
   }
-  return h;
+  return h + (rows || [{}]).map(function(r, i){ return prescRowHTML(r, i, !!rows); }).join('') +
+    '<button type="button" class="btn-mini" data-presc-add="1">+ prescrição</button>';
 }
 function codigosHTML(){
   var h = '';
@@ -1296,7 +1300,7 @@ lista().forEach(qxDe);   // queixa inexistente: avisa no console já na carga
 render();
 if (location.hash === '#exemplo') { S = {}; carregaExemplo(); }
 /* para os testes (teste/teste.mjs) lerem o texto de cada campo sem raspar a tela */
-window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; }, idade: idadeInfo, qxDe: qxDe, itemT: itemT, partesRot: partesRot };
+window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; }, idade: idadeInfo, qxDe: qxDe, itemT: itemT, partesRot: partesRot, proibidosSel: proibidosSel };
 })();
 </script>
 </body>

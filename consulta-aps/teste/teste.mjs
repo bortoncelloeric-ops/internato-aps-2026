@@ -630,6 +630,27 @@ ok('critério: 2ª linha visível', CRIT && CRIT.t === '(já sugere cefaleia por
 const PR = await ev(`(()=>{const f=window.__consulta.partesRot; if(!f) return null; return ['Tosse','Aura antes da dor (visual, sensitiva ou de fala)','A (b) e c','A (b (c))','(só parêntese)'].map(x=>JSON.stringify(f(x)));})()`);
 ok('critério: partesRot nos casos de borda', PR && PR.join('|') === ['["Tosse",null]','["Aura antes da dor","(visual, sensitiva ou de fala)"]','["A (b) e c",null]','["A","(b (c))"]','["(só parêntese)",null]'].join('|'), JSON.stringify(PR));
 
+/* ---------- legibilidade: prescrição e navegação ---------- */
+await vai(); await digita('[data-txt="idade"]', '45');
+ok('não combinar: sem quadro, nenhum .proib', (await ev(`document.querySelectorAll('.proib').length`)) === 0);
+await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+const PB = await ev(`(()=>{const pr=window.__consulta.proibidosSel ? window.__consulta.proibidosSel() : null, box=document.querySelector('#s-conduta .proib'); if(!pr||!box) return null;
+  const c=box.cloneNode(true); c.querySelectorAll('details').forEach(d=>d.remove());
+  const sel=document.querySelector('#s-conduta select[data-presc-f]');
+  return {n:pr.length, titulos:pr.every(p=>c.textContent.includes(p.t)), porque:pr.every(p=>!p.d || [...box.querySelectorAll('details')].some(d=>d.textContent.includes(p.d))),
+    antes: !!sel && !!(box.compareDocumentPosition(sel) & Node.DOCUMENT_POSITION_FOLLOWING), titulo: c.textContent.includes('Não combinar nestes quadros'),
+    sum: [...box.querySelectorAll('details > summary')].every(s=>s.textContent.trim()==='por quê e fonte')};})()`);
+ok('não combinar: títulos visíveis sem toque', PB && PB.n > 0 && PB.titulos && PB.titulo, JSON.stringify(PB));
+ok('não combinar: antes da 1ª linha de fármaco', PB && PB.antes, JSON.stringify(PB));
+ok('não combinar: por quê a um toque', PB && PB.porque && PB.sum, JSON.stringify(PB));
+await ev(`(()=>{const s=document.querySelector('#s-conduta select[data-presc-f]'); s.value='__outro'; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await espera(80);
+ok('não combinar: com fármaco "outro" continua, sem erro', (await ev(`document.querySelectorAll('#s-conduta .proib').length`)) === 1);
+await vai(); await digita('[data-txt="idade"]', '14'); await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+await ev(`(()=>{const s=document.querySelector('#s-conduta select[data-presc-f]'); const o=[...s.options].find(o=>/^ibuprofeno$/i.test(o.textContent.trim())||o.value==='ibuprofeno'); s.value=o?o.value:s.value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await espera(80);
+const fw = await ev(`(()=>{const a=document.querySelector('.aviso-dose'); return a?+getComputedStyle(a).fontWeight:0;})()`);
+ok('aviso de dose forte (peso ≥ 600)', fw >= 600, String(fw));
+ok('nav: sem link para o texto; os outros seis continuam', (await ev(`[...document.querySelectorAll('.pulo a')].map(a=>a.getAttribute('href')).join()`)) === '#s-quadros,#s-qp,#s-anamnese,#s-ef,#s-conduta,#s-codigos');
+
 /* ---------- celular ---------- */
 for (const w of [360, 390]) {
   await tela(w, 800, true, 2); await vai();
