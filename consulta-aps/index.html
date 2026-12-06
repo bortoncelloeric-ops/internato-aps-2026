@@ -83,6 +83,7 @@ details.gaveta summary::-webkit-details-marker, details.sint summary::-webkit-de
 details.gaveta summary::before, details.sint summary::before{content:'▸'; color:var(--mut); width:1em}
 details.gaveta[open] > summary::before, details.sint[open] > summary::before{content:'▾'}
 details.gaveta .cont{font-weight:400; color:var(--mut); font-size:var(--fs-sm)}
+details.gaveta .nmarc{font-weight:600; color:var(--acc-d); font-size:var(--fs-sm)}
 details.gaveta .sub{flex-basis:100%; font-weight:400; color:var(--mut); padding-left:1.4rem}
 details.gaveta .pills{padding-bottom:.4rem}
 details.sint{flex-basis:100%; margin-top:.2rem}
@@ -866,8 +867,10 @@ function candidatosDe(b){ return b.q ? [b.q] : b.qs; }
 function botaoQ(id, rot, fora){
   var q = quadroPorId(id); if (!q) return '';
   var d = SELETOR.quadros[id], marcado = (S.quadros || []).indexOf(id) > -1;
+  /* "adulto" só some quando a idade lida já é de adulto: aí não informa nada */
+  var etq = d && d.etq && !(d.etq === 'adulto' && SEL.banda(idadeInfo()) === 'adulto') ? d.etq : '';
   return '<button type="button" class="pill' + (fora ? ' fora' : '') + '" data-esc="quadros" data-v="' + esc(id) + '" data-multi="1"' + pressed(marcado) + '>' +
-    esc(rot || nomeQ(q)) + (d && d.etq ? ' <span class="etq">' + esc(d.etq) + '</span>' : '') +
+    esc(rot || nomeQ(q)) + (etq ? ' <span class="etq">' + esc(etq) + '</span>' : '') +
     (fora && temDose(q) ? ' <span class="tem-dose">tem dose para esta idade</span>' : '') + '</button>';
 }
 /* filtro pela idade: o que não cabe sai da lista com rastro; "mostrar" revela com aviso. Tudo em memória, fora de S. */
@@ -908,14 +911,15 @@ function mostrarHTML(chave, n){
     (aberto ? 'esconder' : 'mostrar') + '</button>';
 }
 function gavetaHTML(g){
-  var sel = S.quadros || [], todos = {}, n = 0, nv = 0, marcado = false;
+  var sel = S.quadros || [], todos = {}, n = 0, nv = 0, nm = 0;
   g.grupos.forEach(function(gr){ gr.botoes.forEach(function(b){ candidatosDe(b).forEach(function(id){
     if (!quadroPorId(id) || todos[id]) return;
-    todos[id] = 1; n++; if (cabeId(id)) nv++; if (sel.indexOf(id) > -1) marcado = true;
+    todos[id] = 1; n++; if (cabeId(id)) nv++; if (sel.indexOf(id) > -1) nm++;
   }); }); });
-  var aberto = g.id in gvAberto ? gvAberto[g.id] : marcado;
+  /* nasce fechada; marcar fecha todas (o chip em Marcados e o "Não perder" ficam à vista) */
+  var aberto = gvAberto[g.id] === true;
   var h = '<details class="gaveta" data-gaveta="' + g.id + '"' + (aberto ? ' open' : '') + '><summary><b>' + esc(g.nome) +
-    '</b> <span class="cont">' + nv + ' de ' + n + '</span><small class="sub">' + esc(g.sub) + '</small></summary>';
+    '</b> <span class="cont">' + nv + ' de ' + n + '</span>' + (nm ? ' <span class="nmarc">· ' + nm + (nm === 1 ? ' marcado' : ' marcados') + '</span>' : '') + '<small class="sub">' + esc(g.sub) + '</small></summary>';
   g.grupos.forEach(function(gr){
     var gk = g.id + '/' + gr.id, esc1 = {}, ne = 0;
     h += '<div class="gr" data-grupo="' + gr.id + '">' + (gr.nome ? '<div class="grp">' + esc(gr.nome) + '</div>' : '') + '<div class="pills">';
@@ -1133,6 +1137,7 @@ document.addEventListener('click', function(e){
       else { sel = sel.filter(function(x){ return !so[x]; }); sel.push(d.v); }
     } else sel = [d.v];
     if (sel.length) S[d.esc] = sel; else delete S[d.esc];
+    if (d.esc === 'quadros' && i < 0) { gvAberto = {}; sintAberto = {}; }
     if (d.esc === 'quadros') { if (busca && b.closest('#q-resultados')) { busca = ''; document.getElementById('q-busca').value = ''; } reCabeca(); reMiolo(); reSecoes(); atualiza(); return; }
     if (d.esc === 'sexo') { render(); return; }
     if (/^cod\./.test(d.esc)) { var cb = elFicha.querySelector('[data-bloco="cod"]'); cb.innerHTML = itemHTML(ITEM.cod); atualiza(); return; }
