@@ -235,5 +235,18 @@ if (SEL && SL) {
   if (tem(IR)) ok('grok 9: isoniazida-rifapentina menor de 14 — não vale com idade não entendida', V(IR, NE2) === false);
 }
 
+/* ---------- marcaCit: citação curta na linha do "Não perder" (a completa vai a um toque) ---------- */
+{
+  const F = 'MS/UFRGS — Protocolos de encaminhamento da APS para a atenção especializada, vol. 16: Neurologia adulto, 2022';
+  const M = (f, fb) => typeof SEL.marcaCit === 'function' ? SEL.marcaCit(f, fb) : 'SEM FUNÇÃO';
+  const caso = (nome, got, exp) => ok('marcaCit: ' + nome, got === exp, JSON.stringify(got) + ' ≠ ' + JSON.stringify(exp));
+  caso('mesma obra → só a página', M(F + ', p. 19', F), 'p. 19');
+  caso('outra obra → obra curta + página', M('MS — CAB nº 28, vol. II, Queixas mais comuns na Atenção Básica, 2012, p. 32 e 38', F), 'CAB nº 28, p. 32 e 38');
+  caso('obra longa sem página → 32 caracteres e reticências', M('TelessaúdeRS-UFRGS — Resumo clínico: Cefaleia, 2016', F), 'TelessaúdeRS-UFRGS — Resumo cl…');
+  caso('igual à fonte do bloco, sem página → "fonte"', M(F, F), 'fonte');
+  caso('sem citação → vazio', M('', F), '');
+  caso('sem fonte do bloco', M('X, p. 4', null), 'X, p. 4');
+}
+
 console.log(erros.length ? erros.map(e => ' ✗ ' + e).join('\n') + `\n\n${n - erros.length}/${n} ok` : `logica: ${n}/${n} ok`);
 process.exit(erros.length ? 1 : 0);

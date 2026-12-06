@@ -565,6 +565,44 @@ await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]');
   await send('Emulation.clearDeviceMetricsOverride');
 }
 
+/* ---------- legibilidade: citação a um toque ("Não perder" e fontes do bloco) ---------- */
+await tela(1280, 2600, false, 1); await vai(); await digita('[data-txt="idade"]', '45');
+await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+const semDet = sel => `[...document.querySelectorAll('${sel}')].map(li=>{const c=li.cloneNode(true); c.querySelectorAll('details').forEach(d=>d.remove()); return c.textContent;})`;
+const liRf = await ev(semDet('.rf[data-rf="cefaleia"] li'));
+ok('não perder: linha sem citação por extenso', liRf.length > 0 && liRf.every(t => !t.includes('Protocolos de encaminhamento')), liRf.find(t => t.includes('Protocolos de encaminhamento')));
+const frasesRf = await ev(`(()=>{const q=QUADROS.find(q=>q.id==='cefaleia'); return window.__consulta.qxDe(q).redflags.itens.map(i=>window.__consulta.itemT(i));})()`);
+ok('não perder: toda frase inteira na tela', frasesRf.length === liRf.length && frasesRf.every((t, k) => liRf[k].includes(t)), JSON.stringify(frasesRf.filter((t, k) => !(liRf[k] || '').includes(t))));
+const cit1 = await ev(`(()=>{const q=QUADROS.find(q=>q.id==='cefaleia'), i=window.__consulta.qxDe(q).redflags.itens[0], d=document.querySelector('.rf[data-rf="cefaleia"] li details.cit');
+  return d ? {tem: d.textContent.includes(i.f), marca: d.querySelector('summary').textContent.trim()} : null;})()`);
+ok('não perder: citação completa a um toque, marca "p. 19"', cit1 && cit1.tem && cit1.marca === 'p. 19', JSON.stringify(cit1));
+ok('não perder: obra diferente visível sem toque', await ev(`[...document.querySelectorAll('.rf li details.cit > summary')].some(s=>s.textContent.includes('CAB nº 28'))`));
+ok('não perder: "escrito em" continua', /^escrito em 10\/2026 · fonte mais antiga: [0-9]{4}/.test(await ev(`document.querySelector('.rf .escrito').textContent`)));
+ok('não perder: fontes e data a um toque', await ev(`(()=>{const d=[...document.querySelectorAll('.rf details.cit')].find(d=>d.querySelector('summary').textContent.trim()==='fontes e data'); return !!d && !!d.querySelector('.escrito');})()`));
+const rotBloco = await ev(`(()=>{const r=document.querySelector('#s-anamnese [data-aviso-q="cefaleia"]'); const c=r.cloneNode(true); c.querySelectorAll('details').forEach(d=>d.remove());
+  const d=r.querySelector('details.cit')||(r.nextElementSibling&&r.nextElementSibling.matches('details.cit')?r.nextElementSibling:null);
+  return {fora:c.textContent, dentro:d?d.textContent:'', sum:d?d.querySelector('summary').textContent.trim():''};})()`);
+const fonteCef = await ev(`QUADROS.find(q=>q.id==='cefaleia').fonte`);
+ok('fontes do bloco a um toque', !rotBloco.fora.includes(fonteCef) && rotBloco.dentro.includes(fonteCef) && rotBloco.sum === 'fontes deste bloco', JSON.stringify(rotBloco).slice(0, 200));
+/* foco da revisão 2: os 44 quadros — nenhuma marca vazia; VERIFICAR na linha */
+{
+  let vazias = [], semVf = [];
+  for (const qid of QS) {
+    await vai(); await clica(`[data-esc="quadros"][data-v="${qid}"]`); await espera(40);
+    const r = await ev(`(()=>{const q=QUADROS.find(q=>q.id==='${qid}'), rf=window.__consulta.qxDe(q)&&window.__consulta.qxDe(q).redflags; if(!rf) return {v:[],s:[]};
+      const lis=[...document.querySelectorAll('.rf[data-rf="${qid}"] li')];
+      return {s:[...document.querySelectorAll('.rf[data-rf="${qid}"] details.cit > summary')].map(x=>x.textContent.trim()).filter(t=>!t),
+              v:rf.itens.map((i,k)=>i.v && !(lis[k]&&lis[k].textContent.includes('VERIFICAR'))).filter(Boolean)};})()`);
+    if (r.s.length) vazias.push(qid); if (r.v.length) semVf.push(qid);
+  }
+  ok('não perder (44 quadros): nenhuma marca de citação vazia', vazias.length === 0, vazias.join());
+  ok('não perder (44 quadros): VERIFICAR continua na linha', semVf.length === 0, semVf.join());
+}
+await tela(390, 844, true, 2); await vai(); await digita('[data-txt="idade"]', '45'); await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+const sumBaixos = await ev(`[...document.querySelectorAll('#s-quadros details.cit > summary')].filter(s=>s.offsetParent).map(s=>s.getBoundingClientRect().height).filter(h=>h<43.5)`);
+ok('celular: summary de citação com 44 px', (await ev(`document.querySelectorAll('#s-quadros details.cit > summary').length`)) > 0 && sumBaixos.length === 0, JSON.stringify(sumBaixos));
+await send('Emulation.clearDeviceMetricsOverride'); await tela(1280, 2600, false, 1);
+
 /* ---------- celular ---------- */
 for (const w of [360, 390]) {
   await tela(w, 800, true, 2); await vai();

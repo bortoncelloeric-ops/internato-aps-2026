@@ -3,6 +3,19 @@
 var SEL = {
   CORTE_ADOLESCENTE: 144, CORTE_ADULTO: 216,
 
+  /* Marca curta da citação na linha do "Não perder"; a citação completa fica a um toque.
+     Mesma obra do bloco → só o resto (a página); outra obra → obra curta + página. Nunca vazia se há citação. */
+  marcaCit: function (f, fonteBloco) {
+    f = String(f || '').trim();
+    if (!f) return '';
+    if (fonteBloco && f.indexOf(fonteBloco) === 0) {
+      var resto = f.slice(fonteBloco.length).replace(/^[\s,;.]+/, '');
+      return resto || 'fonte';
+    }
+    var pag = f.match(/,\s*(p\. .+)$/), obra = f.split(',')[0].replace(/^MS(\/UFRGS)? — /, '').trim();
+    if (obra.length > 32) obra = obra.slice(0, 30).replace(/\s+$/, '') + '…';
+    return obra + (pag ? ', ' + pag[1] : '');
+  },
   norm: function (s) {
     return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/\s+/g, ' ').replace(/^ | $/g, '');
