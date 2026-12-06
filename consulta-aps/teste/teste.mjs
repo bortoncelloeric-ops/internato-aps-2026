@@ -586,7 +586,7 @@ const fonteCef = await ev(`QUADROS.find(q=>q.id==='cefaleia').fonte`);
 ok('fontes do bloco a um toque', !rotBloco.fora.includes(fonteCef) && rotBloco.dentro.includes(fonteCef) && rotBloco.sum === 'fontes deste bloco', JSON.stringify(rotBloco).slice(0, 200));
 /* foco da revisão 2: os 44 quadros — nenhuma marca vazia; VERIFICAR na linha */
 {
-  let vazias = [], semVf = [];
+  let vazias = [], semVf = [], marcaDup = [];
   for (const qid of QS) {
     await vai(); await clica(`[data-esc="quadros"][data-v="${qid}"]`); await espera(40);
     const r = await ev(`(()=>{const q=QUADROS.find(q=>q.id==='${qid}'), rf=window.__consulta.qxDe(q)&&window.__consulta.qxDe(q).redflags; if(!rf) return {v:[],s:[]};
@@ -594,7 +594,11 @@ ok('fontes do bloco a um toque', !rotBloco.fora.includes(fonteCef) && rotBloco.d
       return {s:[...document.querySelectorAll('.rf[data-rf="${qid}"] details.cit > summary')].map(x=>x.textContent.trim()).filter(t=>!t),
               v:rf.itens.map((i,k)=>i.v && !(lis[k]&&lis[k].textContent.includes('VERIFICAR'))).filter(Boolean)};})()`);
     if (r.s.length) vazias.push(qid); if (r.v.length) semVf.push(qid);
+    const dup = await ev(`(()=>{const m={}; document.querySelectorAll('.rf[data-rf="${qid}"] li details.cit').forEach(d=>{const k=d.querySelector('summary').textContent.trim(), f=d.querySelector('.cit-txt').textContent; (m[k]=m[k]||new Set()).add(f);});
+      return Object.keys(m).filter(k=>m[k].size>1);})()`);
+    if (dup.length) marcaDup.push(qid + ': ' + dup.join(' | '));
   }
+  ok('não perder (44 quadros, grok 1): mesma marca nunca para citações diferentes', marcaDup.length === 0, marcaDup.join(' ; '));
   ok('não perder (44 quadros): nenhuma marca de citação vazia', vazias.length === 0, vazias.join());
   ok('não perder (44 quadros): VERIFICAR continua na linha', semVf.length === 0, semVf.join());
 }
@@ -628,7 +632,22 @@ const CRIT = await ev(`(()=>{const l=[...document.querySelectorAll('#s-anamnese 
   const c=l&&l.querySelector('.crit'); return c?{t:c.textContent, h:c.getBoundingClientRect().height}:null;})()`);
 ok('critério: 2ª linha visível', CRIT && CRIT.t === '(já sugere cefaleia por abuso)' && CRIT.h > 0, JSON.stringify(CRIT));
 const PR = await ev(`(()=>{const f=window.__consulta.partesRot; if(!f) return null; return ['Tosse','Aura antes da dor (visual, sensitiva ou de fala)','A (b) e c','A (b (c))','(só parêntese)'].map(x=>JSON.stringify(f(x)));})()`);
+const PR2 = await ev(`(()=>{const f=window.__consulta.partesRot; return ['Sinal de puberdade antes dos 8 anos (menina) ou dos 9 (menino)','Exacerbações com corticoide (moderadas) e internações (graves)'].map(x=>f(x)[1]);})()`);
+ok('critério (grok 3): dois parênteses de nível zero → rótulo inteiro', PR2.every(x => x === null), JSON.stringify(PR2));
+const CRP = await ev(`(()=>{const q=QUADROS.find(q=>q.id==='crianca-2-10'); const it=Object.values(q.blocos).flatMap(b=>b.itens).find(i=>i.id==='cr-puberdade'); return it?window.__consulta.partesRot(it.rot)[1]:'sem item';})()`);
+ok('critério (grok 3): cr-puberdade não divide', CRP === null, JSON.stringify(CRP));
 ok('critério: partesRot nos casos de borda', PR && PR.join('|') === ['["Tosse",null]','["Aura antes da dor","(visual, sensitiva ou de fala)"]','["A (b) e c",null]','["A","(b (c))"]','["(só parêntese)",null]'].join('|'), JSON.stringify(PR));
+
+/* revisão do Grok, achado 2: marcar um quadro revelado fora da faixa fecha a gaveta, mas o aviso e o "usar:" ficam junto do chip */
+await vai(); await digita('[data-txt="idade"]', '4');
+await clica(`details[data-gaveta="queixa"] > summary`); await espera(80);
+for (let k = 0; k < 12; k++) { const r = await ev(`(()=>{const b=[...document.querySelectorAll('details[data-gaveta="queixa"] button[data-mostrar]')].find(b=>/ — mostrar$/.test(b.textContent.trim())); if(!b) return false; b.click(); return true;})()`); if (!r) break; await espera(60); }
+await clica(`details[data-gaveta="queixa"] .fora[data-v="asma"]`); await espera(120);
+const AV = await ev(`(()=>{const m=document.getElementById('q-marcados'); return {gav:[...document.querySelectorAll('details.gaveta')].some(d=>d.open),
+  aviso:(m.querySelector('.aviso-faixa')||{}).textContent||'', usar:[...m.querySelectorAll('button')].map(b=>b.textContent).filter(t=>t.indexOf('usar: ')===0)};})()`);
+ok('marcados (grok 2): gavetas fechadas, mas aviso de idade e "usar: Criança doente" junto do chip', !AV.gav && /roteiro escrito para 12 anos ou mais/.test(AV.aviso) && AV.usar.some(t => /Criança doente/.test(t)), JSON.stringify(AV));
+await digita('[data-txt="idade"]', '30'); await espera(80);
+ok('marcados (grok 2): idade que cabe → sem aviso junto do chip', (await ev(`document.querySelectorAll('#q-marcados .aviso-faixa').length`)) === 0);
 
 /* ---------- legibilidade: prescrição e navegação ---------- */
 await vai(); await digita('[data-txt="idade"]', '45');

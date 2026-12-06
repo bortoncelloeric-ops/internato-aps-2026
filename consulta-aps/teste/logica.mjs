@@ -242,7 +242,11 @@ if (SEL && SL) {
   const caso = (nome, got, exp) => ok('marcaCit: ' + nome, got === exp, JSON.stringify(got) + ' ≠ ' + JSON.stringify(exp));
   caso('mesma obra → só a página', M(F + ', p. 19', F), 'p. 19');
   caso('outra obra → obra curta + página', M('MS — CAB nº 28, vol. II, Queixas mais comuns na Atenção Básica, 2012, p. 32 e 38', F), 'CAB nº 28, p. 32 e 38');
-  caso('obra longa sem página → 32 caracteres e reticências', M('TelessaúdeRS-UFRGS — Resumo clínico: Cefaleia, 2016', F), 'TelessaúdeRS-UFRGS — Resumo cl…');
+  caso('obra longa → o trecho que distingue + ano', M('TelessaúdeRS-UFRGS — Resumo clínico: Cefaleia, 2016', F), 'Cefaleia, 2016');
+  /* revisão do Grok, achado 1: obras diferentes do mesmo quadro não podem ter a mesma marca */
+  const PN = 'TelessaúdeRS-UFRGS/SES-RS — Protocolo de encaminhamento: Pneumologia adulto, 2023', OT = 'TelessaúdeRS-UFRGS/SES-RS — Protocolo de encaminhamento: Otorrinolaringologia adulto, 2023';
+  ok('marcaCit (grok 1): pneumologia ≠ otorrino na tosse crônica', M(PN, 'X') !== M(OT, 'X'), M(PN, 'X') + ' = ' + M(OT, 'X'));
+  ok('marcaCit (grok 1): hipertireoidismo ≠ hipotireoidismo', M('TelessaúdeRS-UFRGS — TeleCondutas: Hipertireoidismo, 2021', 'X') !== M('TelessaúdeRS-UFRGS — TeleCondutas: Hipotireoidismo, 2020', 'X'));
   caso('igual à fonte do bloco, sem página → "fonte"', M(F, F), 'fonte');
   caso('sem citação → vazio', M('', F), '');
   caso('sem fonte do bloco', M('X, p. 4', null), 'X, p. 4');

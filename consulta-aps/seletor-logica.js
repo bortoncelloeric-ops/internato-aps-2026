@@ -13,7 +13,14 @@ var SEL = {
       return resto || 'fonte';
     }
     var pag = f.match(/,\s*(p\. .+)$/), obra = f.split(',')[0].replace(/^MS(\/UFRGS)? — /, '').trim();
-    if (obra.length > 32) obra = obra.slice(0, 30).replace(/\s+$/, '') + '…';
+    if (obra.length > 32) {
+      /* nome longo: o que distingue a obra vem no fim (depois de ": " ou " — "), não no começo; mais o ano */
+      var k = Math.max(obra.lastIndexOf(': ') + 2, obra.lastIndexOf(' — ') + 3);
+      if (k > 2) obra = obra.slice(k);
+      if (obra.length > 32) obra = obra.slice(0, 30).replace(/\s+$/, '') + '…';
+      var anos = (pag ? f.slice(0, f.length - pag[0].length) : f).match(/\b(1[89]|20)[0-9]{2}\b/g);
+      if (anos) obra += ', ' + anos[anos.length - 1];
+    }
     return obra + (pag ? ', ' + pag[1] : '');
   },
   norm: function (s) {

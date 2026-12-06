@@ -94,6 +94,7 @@ details.sint{flex-basis:100%; margin-top:.2rem}
 .fora{border-style:dashed}
 .aviso-dose,.aviso-faixa,.nao-usado{font-size:var(--fs-sm); color:var(--mut); font-weight:400; overflow-wrap:anywhere}
 .aviso-dose{color:inherit; font-weight:600}
+#q-marcados .marc-aviso{flex-basis:100%; margin:-.2rem 0 .4rem}
 .aviso-idade{font-weight:600; margin:.2rem 0}
 .aviso-idade:empty{display:none}
 button.rastro{font-size:var(--fs-sm); color:var(--mut)}
@@ -874,6 +875,8 @@ function partesRot(rot){
     else if (rot[k] === '(') { nivel--; if (nivel === 0) { ini = k; break; } }
   }
   if (ini <= 0) return [rot, null];
+  /* dois parênteses de nível zero: o último é parte da frase ("antes dos 8 (menina) ou dos 9 (menino)") — não divide */
+  for (var j = 0, nv = 0; j < ini; j++) { if (rot[j] === '(') { if (nv === 0) return [rot, null]; nv++; } else if (rot[j] === ')') nv--; }
   return [rot.slice(0, ini).replace(/\s+$/, ''), rot.slice(ini)];
 }
 /* hábitos de vida e HF: recolhidos num grupo que diz o que tem dentro; abre sozinho se algo foi respondido */
@@ -1017,6 +1020,8 @@ function mioloHTML(){
   var h = '<div id="q-marcados">';
   quadrosSel().forEach(function(q){
     h += '<button type="button" class="pill" data-esc="quadros" data-v="' + esc(q.id) + '" data-marcado="' + esc(q.id) + '" aria-pressed="true">' + esc(nomeQ(q)) + ' ×</button>';
+    /* quadro marcado fora da faixa: o aviso e o "usar:" ficam junto do chip, que não fecha com a gaveta */
+    if (avisoQ(q)) h += '<div class="marc-aviso">' + avisoHTML(q, true) + '</div>';
   });
   h += '</div>';
   quadrosSel().forEach(function(q){
