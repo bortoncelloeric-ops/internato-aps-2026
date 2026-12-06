@@ -143,6 +143,10 @@ details.rf li{overflow-wrap:anywhere}
 details.rf li small{color:var(--mut); font-size:var(--fs-sm)}
 /* citação a um toque: a marca curta fica na linha; a citação completa abre no mesmo lugar */
 details.cit{display:inline}
+.lrot .crit{display:block; font-size:var(--fs-sm); color:inherit; font-weight:400; margin-top:.1rem}
+a.atalho-bloco{display:flex; align-items:center; min-height:44px; color:var(--acc-d); font-weight:600; text-decoration:none}
+details.base-mais{border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:.4rem 0}
+details.base-mais > summary{display:flex; align-items:center; min-height:44px; font-weight:600; cursor:pointer}
 details.cit > summary{display:inline-flex; align-items:center; min-height:44px; padding:0 .25rem; list-style:none; cursor:pointer;
   color:var(--acc-d); font-size:var(--fs-sm); font-weight:400; text-decoration:underline dotted; text-underline-offset:3px; vertical-align:middle}
 details.cit > summary::-webkit-details-marker{display:none}
@@ -836,7 +840,8 @@ function itemHTML(it){
   if (it.tipo === 'presc') return prescHTML();
   if (it.tipo === 'codigos') return codigosHTML();
   if (it.tipo === 'tri') {
-    var h = '<div class="linha lt"><span class="lrot">' + esc(it.rot) + '</span>' + triBtns(it.id, it.rot) + '</div>';
+    var pr = partesRot(it.rot);
+    var h = '<div class="linha lt"><span class="lrot">' + esc(pr[0]) + (pr[1] ? ' <span class="crit">' + esc(pr[1]) + '</span>' : '') + '</span>' + triBtns(it.id, it.rot) + '</div>';
     if (S[it.id] === 'sim') {
       if (it.det) {
         h += '<div class="det">' +
@@ -852,16 +857,44 @@ function itemHTML(it){
   }
   return '';
 }
+/* rótulo "pergunta (critério)": o critério desce para a 2ª linha, visível. Só divide quando o rótulo termina no
+   ")" que fecha um "(" de nível zero que não está no início. */
+function partesRot(rot){
+  rot = String(rot || '');
+  if (rot.slice(-1) !== ')') return [rot, null];
+  var nivel = 0, ini = -1;
+  for (var k = rot.length - 1; k >= 0; k--) {
+    if (rot[k] === ')') nivel++;
+    else if (rot[k] === '(') { nivel--; if (nivel === 0) { ini = k; break; } }
+  }
+  if (ini <= 0) return [rot, null];
+  return [rot.slice(0, ini).replace(/\s+$/, ''), rot.slice(ini)];
+}
+/* hábitos de vida e HF: recolhidos num grupo que diz o que tem dentro; abre sozinho se algo foi respondido */
+var baseAberto = false, HVHF = ['etilismo', 'tabagismo', 'atfis', 'hf'];
+function hvhfRespondido(){ return HVHF.some(function(id){ var v = S[id]; return v && (!Array.isArray(v) || v.length); }); }
 function blocoHTML(it, chave){ return '<div class="bloco" data-bloco="' + (it.id || chave) + '">' + itemHTML(it) + '</div>'; }
 function secHTML(e){
   var sec = e.sec;
   var h = '<section class="sec" id="s-' + sec.id + '"><h2>' + esc(sec.rot) + '</h2>' +
     (sec.nota ? '<p class="nota">' + esc(sec.nota) + '</p>' : '');
-  var baseH = sec.itens.map(function(it, i){ return it.topo ? '' : blocoHTML(it, sec.id + '-' + i); }).join(''), blocosH = '';
+  var ini = -1, fim = -1;
+  if (sec.id === 'anamnese') sec.itens.forEach(function(it, i){ if (it.tipo === 'linha' && it.pre === 'HV: ') ini = i; if (it.id === 'hf') fim = i; });
+  var baseH = sec.itens.map(function(it, i){
+    var h = it.topo ? '' : blocoHTML(it, sec.id + '-' + i);
+    if (i === ini) h = '<details class="base-mais" data-grupo-base="hvhf"' + (baseAberto || hvhfRespondido() ? ' open' : '') +
+      '><summary>Hábitos de vida e história familiar</summary>' + h;
+    if (i === fim && ini > -1) h += '</details>';
+    return h;
+  }).join(''), blocosH = '';
+  var atalhos = '';
   e.blocos.forEach(function(bl){
-    blocosH += '<div class="rotulo" data-aviso-q="' + esc(bl.q.id) + '">' + esc(bl.b.rot || bl.q.nome) + (bl.q.fonte ? citHTML('fontes deste bloco', '<span class="fonte">' + esc(bl.q.fonte) + '</span>', 'cit-bloco') : '') + '</div>' + avisoHTML(bl.q, false) +
+    if (sec.id === 'anamnese' || sec.id === 'ef')
+      atalhos += '<a class="atalho-bloco" href="#b-' + sec.id + '-' + esc(bl.q.id) + '">↓ ' + esc(bl.b.rot || bl.q.nome) + '</a>';
+    blocosH += '<div class="rotulo" id="b-' + sec.id + '-' + esc(bl.q.id) + '" data-aviso-q="' + esc(bl.q.id) + '">' + esc(bl.b.rot || bl.q.nome) + (bl.q.fonte ? citHTML('fontes deste bloco', '<span class="fonte">' + esc(bl.q.fonte) + '</span>', 'cit-bloco') : '') + '</div>' + avisoHTML(bl.q, false) +
       bl.itens.map(function(it, i){ return blocoHTML(it, sec.id + '-' + bl.q.id + '-' + i); }).join('');
   });
+  h += atalhos;
   /* a tela segue a mesma ordem do texto */
   h += sec.blocosPrimeiro && blocosH ? blocosH + '<div class="rotulo">Prescrição e fechamento</div>' + baseH : baseH + blocosH;
   if (sec.atalho && e.blocos.length) h += '<button type="button" class="btn-atalho" data-atalho="' + sec.id + '">' + esc(sec.atalho.rot) + '</button>';
@@ -1040,6 +1073,7 @@ var gvAberto = {};
 document.addEventListener('toggle', function(e){
   var d = e.target; if (d.dataset && d.dataset.rf) rfAberto[d.dataset.rf] = d.open;
   if (d.dataset && d.dataset.gaveta) gvAberto[d.dataset.gaveta] = d.open;
+  if (d.dataset && d.dataset.grupoBase === 'hvhf') baseAberto = d.open;
   if (d.dataset && d.dataset.sintoma) {
     var gv = d.closest('[data-gaveta]'), gp = d.closest('[data-grupo]');
     if (gv && gp) sintAberto[gv.dataset.gaveta + '/' + gp.dataset.grupo + '/' + d.dataset.sintoma] = d.open;
@@ -1088,7 +1122,7 @@ function linhaPresc(i){
   return S.presc[i];
 }
 function limpar(){
-  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = ''; render(); window.scrollTo(0, 0); }
+  if (vazioS() || confirm('Apagar tudo o que foi preenchido?')) { S = {}; didatico = false; rfAberto = {}; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = ''; baseAberto = false; render(); window.scrollTo(0, 0); }
 }
 /* respostas que somem do texto se o quadro q for desmarcado (itens que só ele mostra) */
 function respostasSo(qid){
@@ -1252,7 +1286,7 @@ function copiar(txt, btn){
    prescrição fica vazia de propósito: exemplo não apresenta dose como conduta. */
 function carregaExemplo(){
   if (!vazioS() && !confirm('Substituir o que foi preenchido pelo caso de exemplo?')) return;
-  didatico = true; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = '';
+  didatico = true; gvAberto = {}; sintAberto = {}; mostrando = {}; busca = ''; baseAberto = false;
   S = typeof EXEMPLO !== 'undefined' ? JSON.parse(JSON.stringify(EXEMPLO)) : {};
   render(); window.scrollTo(0, 0);
 }
@@ -1262,7 +1296,7 @@ lista().forEach(qxDe);   // queixa inexistente: avisa no console já na carga
 render();
 if (location.hash === '#exemplo') { S = {}; carregaExemplo(); }
 /* para os testes (teste/teste.mjs) lerem o texto de cada campo sem raspar a tela */
-window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; }, idade: idadeInfo, qxDe: qxDe, itemT: itemT };
+window.__consulta = { gerarTexto: gerarTexto, textoCampo: textoCampo, estado: function(){ return S; }, idade: idadeInfo, qxDe: qxDe, itemT: itemT, partesRot: partesRot };
 })();
 </script>
 </body>

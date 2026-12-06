@@ -603,6 +603,33 @@ const sumBaixos = await ev(`[...document.querySelectorAll('#s-quadros details.ci
 ok('celular: summary de citação com 44 px', (await ev(`document.querySelectorAll('#s-quadros details.cit > summary').length`)) > 0 && sumBaixos.length === 0, JSON.stringify(sumBaixos));
 await send('Emulation.clearDeviceMetricsOverride'); await tela(1280, 2600, false, 1);
 
+/* ---------- legibilidade: anamnese — atalho, hábitos recolhidos, critério do ✗/✓ na 2ª linha ---------- */
+await vai(); await digita('[data-txt="idade"]', '45');
+ok('atalho: sem quadro, sem atalho', (await ev(`document.querySelectorAll('a.atalho-bloco').length`)) === 0);
+await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+const AT = await ev(`(()=>{const a=document.querySelector('#s-anamnese a.atalho-bloco'); if(!a) return null; const alvo=document.querySelector(a.getAttribute('href'));
+  const b=QUADROS.find(q=>q.id==='cefaleia').blocos.anamnese; return {t:a.textContent, esperado:'↓ '+(b.rot||'Cefaleia'), alvoOk:!!alvo && alvo.matches('.rotulo[data-aviso-q="cefaleia"]')};})()`);
+ok('atalho: anamnese com cefaleia tem ↓ do bloco', AT && AT.t === AT.esperado && AT.alvoOk, JSON.stringify(AT));
+ok('atalho: exame físico também', (await ev(`document.querySelectorAll('#s-ef a.atalho-bloco').length`)) === 1);
+const GB = await ev(`(()=>{const d=document.querySelector('details[data-grupo-base="hvhf"]'); if(!d) return null;
+  return {open:d.open, sum:d.querySelector('summary').textContent.trim(), hf:!!d.querySelector('[data-txt="hf"]'),
+    fora:['alergia','comorb','meduso','cirurgia'].every(id=>!d.querySelector('[data-tri="'+id+'"]') && !!document.querySelector('#s-anamnese [data-tri="'+id+'"]'))};})()`);
+ok('base: hábitos recolhidos', GB && !GB.open && GB.sum === 'Hábitos de vida e história familiar' && GB.hf && GB.fora, JSON.stringify(GB));
+const ordemAn = await ev(`(()=>{const dom=[...document.querySelectorAll('#s-anamnese .bloco[data-bloco]')].map(b=>b.dataset.bloco);
+  const base=dom.filter(x=>!/^anamnese-cefaleia/.test(x)); return base.join();})()`);
+ok('base: ordem do DOM = ordem do texto (hábitos entre cirurgias/hda e medicação)', /cirurgia,hda,anamnese-[0-9]+,etilismo,tabagismo,atfis,anamnese-[0-9]+,hf,anamnese-[0-9]+,meduso,exames/.test(ordemAn), ordemAn);
+await clica('#bt-exemplo-m'); await espera(300);
+ok('base: com hábitos respondidos (exemplo) o grupo nasce aberto', await ev(`(document.querySelector('details[data-grupo-base="hvhf"]')||{}).open===true`));
+await ev(`(()=>{window.confirm=()=>true;})()`);
+await clica('#bt-limpar-m'); await espera(300);
+ok('base: Nova consulta → grupo fechado', await ev(`(document.querySelector('details[data-grupo-base="hvhf"]')||{}).open===false`));
+await vai(); await clica('[data-esc="quadros"][data-v="cefaleia"]'); await espera(80);
+const CRIT = await ev(`(()=>{const l=[...document.querySelectorAll('#s-anamnese .lrot')].find(x=>x.textContent.indexOf('Analgésico em dois ou mais dias por semana')===0);
+  const c=l&&l.querySelector('.crit'); return c?{t:c.textContent, h:c.getBoundingClientRect().height}:null;})()`);
+ok('critério: 2ª linha visível', CRIT && CRIT.t === '(já sugere cefaleia por abuso)' && CRIT.h > 0, JSON.stringify(CRIT));
+const PR = await ev(`(()=>{const f=window.__consulta.partesRot; if(!f) return null; return ['Tosse','Aura antes da dor (visual, sensitiva ou de fala)','A (b) e c','A (b (c))','(só parêntese)'].map(x=>JSON.stringify(f(x)));})()`);
+ok('critério: partesRot nos casos de borda', PR && PR.join('|') === ['["Tosse",null]','["Aura antes da dor","(visual, sensitiva ou de fala)"]','["A (b) e c",null]','["A","(b (c))"]','["(só parêntese)",null]'].join('|'), JSON.stringify(PR));
+
 /* ---------- celular ---------- */
 for (const w of [360, 390]) {
   await tela(w, 800, true, 2); await vai();
