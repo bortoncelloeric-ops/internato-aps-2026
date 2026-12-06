@@ -78,6 +78,21 @@ Ordem das tags `<script>`: `queixas.js`, `queixas-aps.js`, `psicofarmacos.js`, `
 - **Projeto B (versão de criança de um quadro de adulto):** quadro novo com `id` próprio + campo `crianca:
   '<id novo>'` na entrada do quadro de adulto no `seletor.js`; o aviso passa a oferecer o de criança.
 
+### Forma da tela (Leva 1 de legibilidade, 12/2026)
+
+- **Nunca atrás de toque:** frase clínica do "Não perder", parêntese de critério do ✗/✓ (vai para a 2ª linha,
+  `.crit`, visível), título do "Não combinar", aviso de idade/dose, comorbidades, alergia, medicação em uso. O
+  "Não perder" nasce aberto.
+- **A um toque, no mesmo lugar** (`details.cit`, `citHTML`): citação completa de cada alarme (a marca curta vem de
+  `SEL.marcaCit`: "p. 19" quando é a obra do bloco, "CAB nº 28, p. 32" quando é outra), "fontes e data" do
+  "Não perder", "fontes deste bloco", e o "por quê e fonte" de cada proibição.
+- Gaveta nasce fechada; **marcar** fecha todas (desmarcar não). Summary: `· N marcado(s)`. Etiqueta "adulto" some
+  só com idade lida ≥ 18.
+- **Ordem do DOM = ordem do texto gerado.** Atalho `a.atalho-bloco` ("↓ rótulo do bloco") no topo de Anamnese e
+  Exame físico; hábitos de vida e HF num `details[data-grupo-base="hvhf"]` que abre sozinho se algo foi respondido.
+- "Não combinar" (`div.proib`) no topo da Prescrição, antes do fármaco; `.aviso-dose` em peso 600.
+- Medidas no celular (390 × 844) viram teste com teto: subir o teto é regressão.
+
 Contrato de DOM (os testes usam estes nomes): `#s-quadros` › `#q-cabeca` (`[data-txt="idade"]`, `#q-eco`,
 `#q-aviso-idade`, `#q-busca`) e `#q-miolo` (`#q-marcados`, `details.rf`, `details.gaveta[data-gaveta]` com
 `.cont`, `[data-grupo]`, `details.sint[data-sintoma]`, `button[data-mostrar]`, `#q-sem-quadro`, `#q-resultados`

@@ -651,6 +651,23 @@ const fw = await ev(`(()=>{const a=document.querySelector('.aviso-dose'); return
 ok('aviso de dose forte (peso ≥ 600)', fw >= 600, String(fw));
 ok('nav: sem link para o texto; os outros seis continuam', (await ev(`[...document.querySelectorAll('.pulo a')].map(a=>a.getAttribute('href')).join()`)) === '#s-quadros,#s-qp,#s-anamnese,#s-ef,#s-conduta,#s-codigos');
 
+/* ---------- legibilidade: medidas-alvo no celular (390 × 844). Abaixo do alvo seria cortar pergunta da visita. ---------- */
+{
+  await tela(390, 844, true, 2);
+  /* teto = medido em 06/12 (arredondado para cima a 50 px); o alvo do plano vem entre parênteses quando não foi atingido
+     sem cortar conteúdo — ver o ledger da Leva 1. Teto subindo = regressão. */
+  const ALVOS = [['45', 'cefaleia', 2950, 1000, 9550], ['62', 'has-dm', 3400, 1700, 9800], ['6', 'crianca-2-10', 2850, 1150, 8150]];
+  for (const [idade, qid, a1, a2, a3] of ALVOS) {
+    await vai(); await digita('[data-txt="idade"]', idade); await clica(`[data-esc="quadros"][data-v="${qid}"]`); await espera(200);
+    const m = await ev(`(()=>{const r=document.querySelector('#s-anamnese .rotulo[data-aviso-q="${qid}"]'), rf=document.querySelector('details.rf[data-rf="${qid}"]');
+      return {p1: r ? Math.round(r.getBoundingClientRect().top + scrollY) : -1, rf: rf ? Math.round(rf.getBoundingClientRect().height) : -1, pag: document.documentElement.scrollHeight};})()`);
+    ok(`medida ${qid} (${idade}): 1ª pergunta do quadro ≤ ${a1} px — medido ${m.p1}`, m.p1 > 0 && m.p1 <= a1, JSON.stringify(m));
+    ok(`medida ${qid} (${idade}): "Não perder" ≤ ${a2} px — medido ${m.rf}`, m.rf > 0 && m.rf <= a2, JSON.stringify(m));
+    ok(`medida ${qid} (${idade}): página ≤ ${a3} px — medido ${m.pag}`, m.pag <= a3, JSON.stringify(m));
+  }
+  await send('Emulation.clearDeviceMetricsOverride'); await tela(1280, 2600, false, 1);
+}
+
 /* ---------- celular ---------- */
 for (const w of [360, 390]) {
   await tela(w, 800, true, 2); await vai();

@@ -150,8 +150,10 @@ details.cit{display:inline}
 a.atalho-bloco{display:flex; align-items:center; min-height:44px; color:var(--acc-d); font-weight:600; text-decoration:none}
 details.base-mais{border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:.4rem 0}
 details.base-mais > summary{display:flex; align-items:center; min-height:44px; font-weight:600; cursor:pointer}
-details.cit > summary{display:inline-flex; align-items:center; min-height:44px; padding:0 .25rem; list-style:none; cursor:pointer;
-  color:var(--acc-d); font-size:var(--fs-sm); font-weight:400; text-decoration:underline dotted; text-underline-offset:3px; vertical-align:middle}
+/* área de toque de 44 px por enchimento vertical, sem esticar a linha do alarme (margem negativa devolve o espaço) */
+details.cit > summary{display:inline; padding:.95rem .3rem; margin:-.95rem 0; list-style:none; cursor:pointer;
+  color:var(--acc-d); font-size:var(--fs-sm); font-weight:400; text-decoration:underline dotted; text-underline-offset:3px}
+details.cit-bloco > summary{display:inline-block; padding:.8rem .3rem .8rem 0; margin:-.3rem 0}
 details.cit > summary::-webkit-details-marker{display:none}
 details.cit[open] > .cit-txt{display:block; color:var(--mut); font-size:var(--fs-sm); margin:.1rem 0 .3rem}
 details.cit-bloco{display:block}
